@@ -110,7 +110,7 @@ Limitações conhecidas:
 ## Instalação
 
 ```bash
-sudo bash instalar-easy-tunnel.sh
+sudo bash install-easy-tunnel.sh
 ```
 
 O instalador confere as dependências (e pergunta antes de instalar o que

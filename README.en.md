@@ -111,7 +111,7 @@ Known limitations:
 ## Installation
 
 ```bash
-sudo bash instalar-easy-tunnel.sh
+sudo bash install-easy-tunnel.sh
 ```
 
 The installer checks dependencies (asking before installing anything
