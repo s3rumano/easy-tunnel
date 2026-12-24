@@ -111,14 +111,14 @@ Known limitations:
 ## Installation
 
 ```bash
-sudo bash instalar-discord-vpn.sh
+sudo bash instalar-easy-tunnel.sh
 ```
 
 The installer checks dependencies (asking before installing anything
 missing) and sets up the service, helper, launcher, and the
-**Controlador do Túnel VPN** entry in the application menu.
+**Easy Tunnel** entry in the application menu.
 
-Then: open the controller, import your `.conf` files, activate a profile,
+Then: open Easy Tunnel, import your `.conf` files, activate a profile,
 add programs, and create shortcuts.
 
 ## Languages

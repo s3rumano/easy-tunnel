@@ -110,14 +110,14 @@ Limitações conhecidas:
 ## Instalação
 
 ```bash
-sudo bash instalar-discord-vpn.sh
+sudo bash instalar-easy-tunnel.sh
 ```
 
 O instalador confere as dependências (e pergunta antes de instalar o que
 faltar), instala o serviço, o helper, o launcher e o atalho
-**Controlador do Túnel VPN** no menu de aplicativos.
+**Easy Tunnel** no menu de aplicativos.
 
-Depois: abra o controlador, importe seus `.conf`, ative um perfil, adicione
+Depois: abra o Easy Tunnel, importe seus `.conf`, ative um perfil, adicione
 os programas e crie os atalhos.
 
 ## Idiomas
