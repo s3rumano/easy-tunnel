@@ -123,7 +123,9 @@ add programs, and create shortcuts.
 
 ## Languages
 
-The interface is in Brazilian Portuguese. Translations live in
+The interface follows the system language: Brazilian Portuguese on
+Portuguese systems, English otherwise (force it with
+`EASY_TUNNEL_LANG=en` or `pt`). Translations live in
 [`locales/`](locales/) — to add a language, copy `locales/pt-BR.json`,
 translate the values, and open a pull request. See
 [`locales/README.md`](locales/README.md).

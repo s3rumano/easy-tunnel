@@ -122,7 +122,9 @@ os programas e crie os atalhos.
 
 ## Idiomas
 
-A interface está em português brasileiro. As traduções vivem em
+A interface segue o idioma do sistema: português brasileiro em sistemas
+em português, inglês nos demais (force com `EASY_TUNNEL_LANG=pt` ou `en`).
+As traduções vivem em
 [`locales/`](locales/) — para adicionar um idioma, copie
 `locales/pt-BR.json`, traduza os valores e abra um pull request. Veja
 [`locales/README.md`](locales/README.md).

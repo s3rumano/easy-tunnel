@@ -5,7 +5,7 @@ A GUI roda como usuário comum. Ela lê arquivos .conf escolhidos pelo usuário,
 mostra somente metadados seguros e pede autorização via pkexec apenas na hora
 de instalar o perfil selecionado em /etc/wireguard/wg-discord.conf e de
 consultar o IP de saída dentro do namespace. Discord, qBittorrent e outros
-programas entram na mesma lista "Programas no túnel".
+programas entram na mesma lista tr("Programas no túnel").
 
 Nunca exibe nem exporta PrivateKey/PresharedKey.
 """
@@ -67,6 +67,214 @@ SERVICE = "discord-vpn.service"
 # Registro público (644) do perfil ativo: só nome do arquivo de origem e
 # SHA-256 do conteúdo instalado. Nunca contém chave.
 ACTIVE_RECORD = Path("/etc/wireguard/wg-discord.active")
+
+# --- Idioma da interface -------------------------------------------------
+# Português quando o sistema está em português; inglês nos demais casos.
+# EASY_TUNNEL_LANG=en|pt força o idioma. As chaves do dicionário são os
+# textos originais em pt-BR (com {placeholders} nos textos dinâmicos);
+# em português, tr() devolve o texto original sem alteração.
+
+
+def detect_language(env: dict[str, str] | None = None) -> str:
+    """Devolve "pt" ou "en" a partir do ambiente (ou do sistema)."""
+    environ = os.environ if env is None else env
+    override = environ.get("EASY_TUNNEL_LANG", "").strip().lower().replace("_", "-")
+    if override.startswith("pt"):
+        return "pt"
+    if override.startswith("en"):
+        return "en"
+    for variable in ("LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"):
+        value = environ.get(variable, "").strip()
+        if not value:
+            continue
+        # LANGUAGE pode ser uma lista "pt_BR:en"; vale a primeira opção.
+        first = value.split(":")[0].strip().lower().replace("_", "-")
+        if first.startswith("pt"):
+            return "pt"
+        if first and first not in {"c", "posix"}:
+            return "en"
+    return "en"
+
+
+UI_LANG = detect_language()
+
+_TRANSLATIONS_EN: dict[str, str] = {
+    # DNS manual / escolha de DNS
+    "Digite pelo menos um servidor DNS (ex.: 1.1.1.1).": "Enter at least one DNS server (e.g. 1.1.1.1).",
+    "No máximo 4 servidores DNS, tá? Mais que isso é exagero.": "At most 4 DNS servers, okay? More than that is overkill.",
+    "'{part}' não é um IP válido de servidor DNS.": "'{part}' is not a valid DNS server IP.",
+    "Escolha um DNS público da lista.": "Choose a public DNS from the list.",
+    "Opção de DNS desconhecida: {mode}": "Unknown DNS option: {mode}",
+    # Botão de ativar / registro do perfil ativo
+    "Perfil já ativo ✓": "Profile already active \u2713",
+    "Ativar perfil selecionado": "Activate selected profile",
+    "Nome do perfil ativo vazio.": "Active profile name is empty.",
+    "SHA-256 do perfil ativo inválido.": "Invalid SHA-256 for the active profile.",
+    # Atalho .desktop
+    "Abre o {name} pelo túnel VPN": "Opens {name} through the VPN tunnel",
+    # Parser de perfil (erros e avisos)
+    "Arquivo maior que 64 KiB; não parece um .conf WireGuard comum.": "File larger than 64 KiB; it does not look like a regular WireGuard .conf.",
+    "Não foi possível acessar o arquivo: {error}": "Could not access the file: {error}",
+    "Não foi possível ler o arquivo como texto UTF-8: {error}": "Could not read the file as UTF-8 text: {error}",
+    "Linha {line}: valor fora de uma seção.": "Line {line}: value outside a section.",
+    "Linha {line}: esperado 'chave = valor'.": "Line {line}: expected 'key = value'.",
+    "O arquivo deve conter exatamente uma seção [Interface].": "The file must contain exactly one [Interface] section.",
+    "O arquivo não contém uma seção [Peer].": "The file does not contain a [Peer] section.",
+    "O arquivo contém {count} peers; a tabela mostra o primeiro, mas as rotas de todos serão consideradas pelo helper.": "The file contains {count} peers; the table shows the first one, but the helper will consider routes from all of them.",
+    "PrivateKey ausente na seção [Interface].": "PrivateKey missing in the [Interface] section.",
+    "PrivateKey não parece uma chave WireGuard válida de 32 bytes.": "PrivateKey does not look like a valid 32-byte WireGuard key.",
+    "Address ausente na seção [Interface].": "Address missing in the [Interface] section.",
+    "Address inválido: {address}": "Invalid Address: {address}",
+    "DNS ausente; o helper usará o DNS padrão do provedor.": "DNS missing; the helper will use the provider's default DNS.",
+    "Servidor DNS inválido: {server}": "Invalid DNS server: {server}",
+    "MTU fora da faixa esperada: {mtu}": "MTU outside the expected range: {mtu}",
+    "MTU inválido: {mtu}": "Invalid MTU: {mtu}",
+    "MTU ausente; o helper usará 1420.": "MTU missing; the helper will use 1420.",
+    "PublicKey ausente na seção [Peer].": "PublicKey missing in the [Peer] section.",
+    "PublicKey não parece uma chave WireGuard válida de 32 bytes.": "PublicKey does not look like a valid 32-byte WireGuard key.",
+    "PresharedKey não parece uma chave WireGuard válida de 32 bytes.": "PresharedKey does not look like a valid 32-byte WireGuard key.",
+    "Endpoint ausente na seção [Peer].": "Endpoint missing in the [Peer] section.",
+    "Endpoint inválido: {endpoint}": "Invalid Endpoint: {endpoint}",
+    "AllowedIPs ausente na seção [Peer].": "AllowedIPs missing in the [Peer] section.",
+    "AllowedIPs inválido: {network}": "Invalid AllowedIPs: {network}",
+    "AllowedIPs não contém 0.0.0.0/0; nem todo o tráfego IPv4 do túnel usará a VPN.": "AllowedIPs does not contain 0.0.0.0/0; not all IPv4 tunnel traffic will use the VPN.",
+    "AllowedIPs contém ::/0, mas Address não tem IPv6; o IPv6 provavelmente não funcionará.": "AllowedIPs contains ::/0, but Address has no IPv6; IPv6 probably will not work.",
+    "PersistentKeepalive fora da faixa esperada: {value}": "PersistentKeepalive outside the expected range: {value}",
+    "PersistentKeepalive inválido: {value}": "Invalid PersistentKeepalive: {value}",
+    # Detalhes do perfil / exportação TXT
+    "Arquivo: {name}": "File: {name}",
+    "Caminho: {path}": "Path: {path}",
+    "Endpoint: {value}": "Endpoint: {value}",
+    "Address: {value}": "Address: {value}",
+    "DNS: {value}": "DNS: {value}",
+    "AllowedIPs: {value}": "AllowedIPs: {value}",
+    "MTU: {value}": "MTU: {value}",
+    "1420 (padrão do helper)": "1420 (helper default)",
+    "PersistentKeepalive: {value}": "PersistentKeepalive: {value}",
+    "Peers: {count}": "Peers: {count}",
+    "PrivateKey presente: {value}": "PrivateKey present: {value}",
+    "PresharedKey presente: {value}": "PresharedKey present: {value}",
+    "Fingerprint da PublicKey: {value}": "PublicKey fingerprint: {value}",
+    "Modificado: {value}": "Modified: {value}",
+    "Válido: {value}": "Valid: {value}",
+    "Ativo no túnel: {value}": "Active in the tunnel: {value}",
+    "sim": "yes",
+    "não": "no",
+    "sim \u2713": "yes \u2713",
+    "Erros:": "Errors:",
+    "Avisos:": "Warnings:",
+    # Janela principal: tabela, botões e grupos
+    "Ativo": "Active",
+    "Arquivo": "File",
+    "Válido": "Valid",
+    "Adicione arquivos .conf para ver as informações de cada perfil.\n\nVocê também pode arrastar arquivos .conf para esta janela.": "Add .conf files to see the information for each profile.\n\nYou can also drag .conf files into this window.",
+    "Adicionar .conf…": "Add .conf\u2026",
+    "Adicionar pasta…": "Add folder\u2026",
+    "Remover selecionado": "Remove selected",
+    "Exportar informações…": "Export information\u2026",
+    "Atualizar status": "Refresh status",
+    "Adicionar programa…": "Add program\u2026",
+    "Remover programa": "Remove program",
+    "Criar atalho (VPN)": "Create shortcut (VPN)",
+    "Abrir agora": "Open now",
+    "Programas que rodam dentro do mesmo túnel da VPN (Discord, qBittorrent, o que você quiser). Escolha o executável em /usr/bin ou um atalho .desktop.": "Programs that run inside the same VPN tunnel (Discord, qBittorrent, whatever you like). Choose the executable in /usr/bin or a .desktop shortcut.",
+    "Programas no túnel": "Programs in the tunnel",
+    "DNS do perfil .conf (padrão)": "DNS from the .conf profile (default)",
+    "DNS público confiável:": "Trusted public DNS:",
+    "DNS manual:": "Manual DNS:",
+    "Ex.: 1.1.1.1, 9.9.9.9 (um ou mais IPs, separados por vírgula)": "E.g. 1.1.1.1, 9.9.9.9 (one or more IPs, separated by commas)",
+    "Antes de ativar, confira se o servidor DNS informado está respondendo. Se ele não responder, os programas dentro do túnel não conseguirão abrir sites nem serviços.": "Before activating, check that the DNS server you entered is responding. If it does not respond, programs inside the tunnel will not be able to open sites or services.",
+    "Qual DNS os programas do túnel usam. Vale na próxima instalação de perfil.": "Which DNS the tunnel programs use. Applies on the next profile installation.",
+    "DNS dentro do túnel": "DNS inside the tunnel",
+    "Seu IP sem VPN: —": "Your IP without VPN: \u2014",
+    "IP de saída do túnel: —": "Tunnel exit IP: \u2014",
+    "Atualizar IPs": "Refresh IPs",
+    "O IP de saída só aparece depois que o perfil está instalado e o túnel de pé — importar o .conf sozinho não conecta.": "The exit IP only shows up after the profile is installed and the tunnel is up \u2014 importing the .conf alone does not connect.",
+    "IP com VPN x IP sem VPN": "IP with VPN vs IP without VPN",
+    "Adicionar arquivos .conf…": "Add .conf files\u2026",
+    # Diálogos de arquivo e mensagens
+    "Selecionar configurações WireGuard": "Select WireGuard configurations",
+    "Configurações WireGuard (*.conf);;Todos os arquivos (*)": "WireGuard configurations (*.conf);;All files (*)",
+    "Selecionar pasta com arquivos .conf": "Select folder with .conf files",
+    "Nenhum perfil encontrado": "No profile found",
+    "Não encontrei arquivos .conf diretamente nessa pasta.": "No .conf files found directly in that folder.",
+    "{count} perfil(is) carregado(s). Chaves privadas nunca são exibidas ou exportadas.": "{count} profile(s) loaded. Private keys are never shown or exported.",
+    "Sim": "Yes",
+    "Não": "No",
+    "Este é o perfil ativo do túnel.": "This is the tunnel's active profile.",
+    "Escolher programa para o túnel": "Choose a program for the tunnel",
+    "Todos os arquivos (*);;Atalhos (*.desktop)": "All files (*);;Shortcuts (*.desktop)",
+    "Programa não reconhecido": "Program not recognized",
+    "Não consegui identificar um executável nesse arquivo.\n\nEscolha um programa executável (ex.: /usr/bin/qbittorrent) ou um atalho .desktop de /usr/share/applications.": "Could not identify an executable in that file.\n\nChoose an executable program (e.g. /usr/bin/qbittorrent) or a .desktop shortcut from /usr/share/applications.",
+    "Programa já está na lista": "Program already in the list",
+    "{name} ({path}) já está nos programas do túnel.": "{name} ({path}) is already in the tunnel programs.",
+    "{name} adicionado ao túnel. Crie o atalho (VPN) para abrir pelo menu.": "{name} added to the tunnel. Create the (VPN) shortcut to open it from the menu.",
+    "{name} removido da lista do túnel.": "{name} removed from the tunnel list.",
+    "Selecione um programa": "Select a program",
+    "Adicione e selecione um programa na lista do túnel.": "Add and select a program in the tunnel list.",
+    "Erro ao criar atalho": "Error creating shortcut",
+    "Não consegui gravar o atalho:\n{error}": "Could not write the shortcut:\n{error}",
+    "Atalho criado": "Shortcut created",
+    "Atalho '{name} (VPN)' criado em:\n{destination}\n\nEle já deve aparecer no menu de aplicativos.": "Shortcut '{name} (VPN)' created at:\n{destination}\n\nIt should already appear in the application menu.",
+    "Launcher não instalado": "Launcher not installed",
+    "Não encontrei {path}. Execute primeiro o instalador.": "Could not find {path}. Run the installer first.",
+    "Erro ao abrir programa": "Error opening program",
+    "Não consegui iniciar o launcher:\n{error}": "Could not start the launcher:\n{error}",
+    # IPs
+    "Seu IP sem VPN: consultando…": "Your IP without VPN: checking\u2026",
+    "IP de saída do túnel: consultando…": "Tunnel exit IP: checking\u2026",
+    "Seu IP sem VPN": "Your IP without VPN",
+    "IP de saída do túnel": "Tunnel exit IP",
+    "IP de saída do túnel: túnel desligado": "Tunnel exit IP: tunnel is off",
+    "{title}: túnel desligado": "{title}: tunnel is off",
+    "{title}: não consegui consultar": "{title}: could not check",
+    # Exportação
+    "Nada para exportar": "Nothing to export",
+    "Adicione pelo menos um arquivo .conf.": "Add at least one .conf file.",
+    "Exportar informações": "Export information",
+    "Exportar somente o perfil selecionado ou todos os perfis carregados?": "Export only the selected profile or all loaded profiles?",
+    "Somente selecionado": "Selected only",
+    "Todos os perfis": "All profiles",
+    "-informacoes.json": "-information.json",
+    "perfis-wireguard-informacoes.json": "wireguard-profiles-information.json",
+    "Exportar informações dos perfis": "Export profile information",
+    "JSON (*.json);;CSV (*.csv);;Texto (*.txt)": "JSON (*.json);;CSV (*.csv);;Text (*.txt)",
+    "Erro ao exportar": "Error exporting",
+    "Não consegui gravar o arquivo:\n{error}": "Could not write the file:\n{error}",
+    "Exportação concluída": "Export complete",
+    "Informações exportadas sem PrivateKey nem PresharedKey:\n{destination}": "Information exported without PrivateKey or PresharedKey:\n{destination}",
+    # Ativação do perfil
+    "Selecione um perfil": "Select a profile",
+    "Selecione um arquivo .conf na tabela.": "Select a .conf file in the table.",
+    "Perfil inválido": "Invalid profile",
+    "Corrija os erros mostrados nos detalhes antes de instalar este perfil.": "Fix the errors shown in the details before installing this profile.",
+    "Helper não instalado": "Helper not installed",
+    "DNS inválido": "Invalid DNS",
+    "o DNS do próprio perfil": "the profile's own DNS",
+    "Ativar perfil": "Activate profile",
+    "Ativar '{name}' como perfil do túnel?\n\nA conexão do túnel vai cair e voltar com o servidor novo, e os programas abertos dentro dele (Discord, qBittorrent…) vão perder a conexão — fecha eles antes, tá?\n\nO arquivo será copiado para /etc/wireguard/wg-discord.conf com permissão 600, o serviço do túnel será reiniciado e o DNS dentro do túnel será: {dns}.": "Activate '{name}' as the tunnel profile?\n\nThe tunnel connection will drop and come back with the new server, and programs open inside it (Discord, qBittorrent\u2026) will lose their connection \u2014 close them first, okay?\n\nThe file will be copied to /etc/wireguard/wg-discord.conf with 600 permissions, the tunnel service will be restarted, and the DNS inside the tunnel will be: {dns}.",
+    "Aguardando autorização e ativando perfil…": "Waiting for authorization and activating profile\u2026",
+    "Perfil ativo": "Profile active",
+    "Perfil ativado e serviço reiniciado.": "Profile activated and service restarted.",
+    "Falha ao ativar": "Activation failed",
+    "O helper terminou com código {code}.": "The helper exited with code {code}.",
+    "Não foi possível iniciar o pkexec.": "Could not start pkexec.",
+    "desconhecido": "unknown",
+    "indisponível": "unavailable",
+    " · Perfil ativo: {name}": " \u00b7 Active profile: {name}",
+    "Serviço {service}: {state} · Perfis carregados na GUI: {count}{active}": "Service {service}: {state} \u00b7 Profiles loaded in the GUI: {count}{active}",
+    # Sem PyQt6
+    "PyQt6 não está instalado. No CachyOS/Arch, instale o pacote python-pyqt6.": "PyQt6 is not installed. On CachyOS/Arch, install the python-pyqt6 package.",
+}
+
+
+def tr(text: str, **placeholders: Any) -> str:
+    """Traduz um texto da interface; em pt-BR devolve o original."""
+    translated = text if UI_LANG == "pt" else _TRANSLATIONS_EN.get(text, text)
+    if placeholders:
+        return translated.format(**placeholders)
+    return translated
+
 
 
 @dataclass
@@ -137,15 +345,15 @@ def parse_manual_dns(text: str) -> tuple[list[str], str]:
     """
     parts = [part for part in re.split(r"[\s,;]+", text.strip()) if part]
     if not parts:
-        return [], "Digite pelo menos um servidor DNS (ex.: 1.1.1.1)."
+        return [], tr("Digite pelo menos um servidor DNS (ex.: 1.1.1.1).")
     if len(parts) > 4:
-        return [], "No máximo 4 servidores DNS, tá? Mais que isso é exagero."
+        return [], tr("No máximo 4 servidores DNS, tá? Mais que isso é exagero.")
     servers: list[str] = []
     for part in parts:
         try:
             address = ipaddress.ip_address(part)
         except ValueError:
-            return [], f"'{part}' não é um IP válido de servidor DNS."
+            return [], tr("'{part}' não é um IP válido de servidor DNS.", part=part)
         normalized = str(address)
         if normalized not in servers:
             servers.append(normalized)
@@ -161,11 +369,11 @@ def dns_servers_for_choice(
     if mode == "public":
         servers = PUBLIC_DNS.get(public_name)
         if not servers:
-            return [], "Escolha um DNS público da lista."
+            return [], tr("Escolha um DNS público da lista.")
         return list(servers), ""
     if mode == "manual":
         return parse_manual_dns(manual_text)
-    return [], f"Opção de DNS desconhecida: {mode}"
+    return [], tr("Opção de DNS desconhecida: {mode}", mode=mode)
 
 
 def build_install_arguments(
@@ -210,9 +418,9 @@ def active_record_content(name: str, sha256: str) -> str:
     clean_name = Path(str(name)).name.replace("\n", " ").replace("\r", " ").strip()
     clean_hash = str(sha256).strip().lower()
     if not clean_name:
-        raise ValueError("Nome do perfil ativo vazio.")
+        raise ValueError(tr("Nome do perfil ativo vazio."))
     if not re.fullmatch(r"[0-9a-f]{64}", clean_hash):
-        raise ValueError("SHA-256 do perfil ativo inválido.")
+        raise ValueError(tr("SHA-256 do perfil ativo inválido."))
     return f"name={clean_name}\nsha256={clean_hash}\n"
 
 
@@ -266,10 +474,10 @@ def activate_button_state(
 ) -> tuple[bool, str]:
     """(habilitado, texto) do botão de ativar para a seleção atual."""
     if selected is not None and is_active_profile(selected, active):
-        return False, "Perfil já ativo ✓"
+        return False, tr("Perfil já ativo ✓")
     if selected is None:
-        return False, "Ativar perfil selecionado"
-    return True, "Ativar perfil selecionado"
+        return False, tr("Ativar perfil selecionado")
+    return True, tr("Ativar perfil selecionado")
 
 
 def ensure_discord_program(
@@ -438,7 +646,7 @@ def desktop_entry_content(program: TunnelProgram, launcher: str = VPN_LAUNCHER) 
     lines = [
         "[Desktop Entry]",
         f"Name={program.name} (VPN)",
-        f"Comment=Abre o {program.name} pelo túnel VPN",
+        f"Comment={tr('Abre o {name} pelo túnel VPN', name=program.name)}",
         f"Exec={_desktop_exec_quote(launcher)} {_desktop_exec_quote(program.path)} %U",
     ]
     # Nunca deixar o atalho sem ícone: sem ícone próprio, usa a
@@ -523,9 +731,9 @@ def parse_profile(path: str | Path) -> ProfileInfo:
             timespec="seconds"
         )
         if stat.st_size > 64 * 1024:
-            info.errors.append("Arquivo maior que 64 KiB; não parece um .conf WireGuard comum.")
+            info.errors.append(tr("Arquivo maior que 64 KiB; não parece um .conf WireGuard comum."))
     except OSError as exc:
-        info.errors.append(f"Não foi possível acessar o arquivo: {exc}")
+        info.errors.append(tr("Não foi possível acessar o arquivo: {error}", error=exc))
         return info
 
     sections: list[tuple[str, dict[str, list[str]]]] = []
@@ -536,7 +744,7 @@ def parse_profile(path: str | Path) -> ProfileInfo:
         info.content_sha256 = hashlib.sha256(raw).hexdigest()
         text = raw.decode("utf-8", errors="strict")
     except (OSError, UnicodeDecodeError) as exc:
-        info.errors.append(f"Não foi possível ler o arquivo como texto UTF-8: {exc}")
+        info.errors.append(tr("Não foi possível ler o arquivo como texto UTF-8: {error}", error=exc))
         return info
 
     for line_number, raw_line in enumerate(text.splitlines(), start=1):
@@ -549,10 +757,10 @@ def parse_profile(path: str | Path) -> ProfileInfo:
             sections.append((section_name, current))
             continue
         if current is None:
-            info.errors.append(f"Linha {line_number}: valor fora de uma seção.")
+            info.errors.append(tr("Linha {line}: valor fora de uma seção.", line=line_number))
             continue
         if "=" not in line:
-            info.errors.append(f"Linha {line_number}: esperado 'chave = valor'.")
+            info.errors.append(tr("Linha {line}: esperado 'chave = valor'.", line=line_number))
             continue
         key, value = line.split("=", 1)
         key = key.strip().lower()
@@ -564,48 +772,51 @@ def parse_profile(path: str | Path) -> ProfileInfo:
     info.peer_count = len(peers)
 
     if len(interfaces) != 1:
-        info.errors.append("O arquivo deve conter exatamente uma seção [Interface].")
+        info.errors.append(tr("O arquivo deve conter exatamente uma seção [Interface]."))
         interface: dict[str, list[str]] = interfaces[0] if interfaces else {}
     else:
         interface = interfaces[0]
 
     if not peers:
-        info.errors.append("O arquivo não contém uma seção [Peer].")
+        info.errors.append(tr("O arquivo não contém uma seção [Peer]."))
         peer: dict[str, list[str]] = {}
     else:
         peer = peers[0]
         if len(peers) > 1:
             info.warnings.append(
-                f"O arquivo contém {len(peers)} peers; a tabela mostra o primeiro, "
-                "mas as rotas de todos serão consideradas pelo helper."
+                tr(
+                    "O arquivo contém {count} peers; a tabela mostra o primeiro, "
+                    "mas as rotas de todos serão consideradas pelo helper.",
+                    count=len(peers),
+                )
             )
 
     private_keys = interface.get("privatekey", [])
     info.has_private_key = bool(private_keys and private_keys[0])
     if not info.has_private_key:
-        info.errors.append("PrivateKey ausente na seção [Interface].")
+        info.errors.append(tr("PrivateKey ausente na seção [Interface]."))
     elif not _valid_wireguard_key(private_keys[0]):
-        info.errors.append("PrivateKey não parece uma chave WireGuard válida de 32 bytes.")
+        info.errors.append(tr("PrivateKey não parece uma chave WireGuard válida de 32 bytes."))
 
     for value in interface.get("address", []):
         info.addresses.extend(_split_list(value))
     if not info.addresses:
-        info.errors.append("Address ausente na seção [Interface].")
+        info.errors.append(tr("Address ausente na seção [Interface]."))
     for address in info.addresses:
         try:
             ipaddress.ip_interface(address)
         except ValueError:
-            info.errors.append(f"Address inválido: {address}")
+            info.errors.append(tr("Address inválido: {address}", address=address))
 
     for value in interface.get("dns", []):
         info.dns.extend(_split_list(value))
     if not info.dns:
-        info.warnings.append("DNS ausente; o helper usará o DNS padrão do provedor.")
+        info.warnings.append(tr("DNS ausente; o helper usará o DNS padrão do provedor."))
     for server in info.dns:
         try:
             ipaddress.ip_address(server)
         except ValueError:
-            info.errors.append(f"Servidor DNS inválido: {server}")
+            info.errors.append(tr("Servidor DNS inválido: {server}", server=server))
 
     mtu_values = interface.get("mtu", [])
     info.mtu = mtu_values[0] if mtu_values else ""
@@ -613,17 +824,17 @@ def parse_profile(path: str | Path) -> ProfileInfo:
         try:
             mtu = int(info.mtu)
             if not 576 <= mtu <= 9000:
-                info.errors.append(f"MTU fora da faixa esperada: {info.mtu}")
+                info.errors.append(tr("MTU fora da faixa esperada: {mtu}", mtu=info.mtu))
         except ValueError:
-            info.errors.append(f"MTU inválido: {info.mtu}")
+            info.errors.append(tr("MTU inválido: {mtu}", mtu=info.mtu))
     else:
-        info.warnings.append("MTU ausente; o helper usará 1420.")
+        info.warnings.append(tr("MTU ausente; o helper usará 1420."))
 
     public_keys = peer.get("publickey", [])
     if not public_keys or not public_keys[0]:
-        info.errors.append("PublicKey ausente na seção [Peer].")
+        info.errors.append(tr("PublicKey ausente na seção [Peer]."))
     elif not _valid_wireguard_key(public_keys[0]):
-        info.errors.append("PublicKey não parece uma chave WireGuard válida de 32 bytes.")
+        info.errors.append(tr("PublicKey não parece uma chave WireGuard válida de 32 bytes."))
     else:
         digest = hashlib.sha256(public_keys[0].encode("ascii")).hexdigest()
         info.public_key_fingerprint = digest[:16]
@@ -631,33 +842,33 @@ def parse_profile(path: str | Path) -> ProfileInfo:
     preshared_keys = peer.get("presharedkey", [])
     info.has_preshared_key = bool(preshared_keys and preshared_keys[0])
     if info.has_preshared_key and not _valid_wireguard_key(preshared_keys[0]):
-        info.errors.append("PresharedKey não parece uma chave WireGuard válida de 32 bytes.")
+        info.errors.append(tr("PresharedKey não parece uma chave WireGuard válida de 32 bytes."))
 
     endpoints = peer.get("endpoint", [])
     info.endpoint = endpoints[0] if endpoints else ""
     if not info.endpoint:
-        info.errors.append("Endpoint ausente na seção [Peer].")
+        info.errors.append(tr("Endpoint ausente na seção [Peer]."))
     elif _parse_endpoint(info.endpoint) is None:
-        info.errors.append(f"Endpoint inválido: {info.endpoint}")
+        info.errors.append(tr("Endpoint inválido: {endpoint}", endpoint=info.endpoint))
 
     # Para a tabela, mostra AllowedIPs do primeiro peer. O helper lê todos.
     for value in peer.get("allowedips", []):
         info.allowed_ips.extend(_split_list(value))
     if not info.allowed_ips:
-        info.errors.append("AllowedIPs ausente na seção [Peer].")
+        info.errors.append(tr("AllowedIPs ausente na seção [Peer]."))
     for network in info.allowed_ips:
         try:
             ipaddress.ip_network(network, strict=False)
         except ValueError:
-            info.errors.append(f"AllowedIPs inválido: {network}")
+            info.errors.append(tr("AllowedIPs inválido: {network}", network=network))
 
     if info.allowed_ips and "0.0.0.0/0" not in info.allowed_ips:
         info.warnings.append(
-            "AllowedIPs não contém 0.0.0.0/0; nem todo o tráfego IPv4 do túnel usará a VPN."
+            tr("AllowedIPs não contém 0.0.0.0/0; nem todo o tráfego IPv4 do túnel usará a VPN.")
         )
     if "::/0" in info.allowed_ips and not any(":" in address for address in info.addresses):
         info.warnings.append(
-            "AllowedIPs contém ::/0, mas Address não tem IPv6; o IPv6 provavelmente não funcionará."
+            tr("AllowedIPs contém ::/0, mas Address não tem IPv6; o IPv6 provavelmente não funcionará.")
         )
 
     keepalive_values = peer.get("persistentkeepalive", [])
@@ -667,11 +878,17 @@ def parse_profile(path: str | Path) -> ProfileInfo:
             keepalive = int(info.persistent_keepalive)
             if not 0 <= keepalive <= 3600:
                 info.errors.append(
-                    f"PersistentKeepalive fora da faixa esperada: {info.persistent_keepalive}"
+                    tr(
+                        "PersistentKeepalive fora da faixa esperada: {value}",
+                        value=info.persistent_keepalive,
+                    )
                 )
         except ValueError:
             info.errors.append(
-                f"PersistentKeepalive inválido: {info.persistent_keepalive}"
+                tr(
+                    "PersistentKeepalive inválido: {value}",
+                    value=info.persistent_keepalive,
+                )
             )
 
     info.valid = not info.errors
@@ -727,26 +944,26 @@ def export_metadata(profiles: list[ProfileInfo], destination: str | Path) -> Non
     blocks: list[str] = []
     for profile in profiles:
         lines = [
-            f"Arquivo: {profile.name}",
-            f"Caminho: {profile.path}",
-            f"Endpoint: {profile.endpoint or '-'}",
-            f"Address: {', '.join(profile.addresses) or '-'}",
-            f"DNS: {', '.join(profile.dns) or '-'}",
-            f"AllowedIPs: {', '.join(profile.allowed_ips) or '-'}",
-            f"MTU: {profile.mtu or '1420 (padrão do helper)'}",
-            f"PersistentKeepalive: {profile.persistent_keepalive or '-'}",
-            f"Peers: {profile.peer_count}",
-            f"PrivateKey presente: {'sim' if profile.has_private_key else 'não'}",
-            f"PresharedKey presente: {'sim' if profile.has_preshared_key else 'não'}",
-            f"Fingerprint da PublicKey: {profile.public_key_fingerprint or '-'}",
-            f"Modificado: {profile.modified or '-'}",
-            f"Válido: {'sim' if profile.valid else 'não'}",
+            tr("Arquivo: {name}", name=profile.name),
+            tr("Caminho: {path}", path=profile.path),
+            tr("Endpoint: {value}", value=profile.endpoint or '-'),
+            tr("Address: {value}", value=', '.join(profile.addresses) or '-'),
+            tr("DNS: {value}", value=', '.join(profile.dns) or '-'),
+            tr("AllowedIPs: {value}", value=', '.join(profile.allowed_ips) or '-'),
+            tr("MTU: {value}", value=profile.mtu or tr('1420 (padrão do helper)')),
+            tr("PersistentKeepalive: {value}", value=profile.persistent_keepalive or '-'),
+            tr("Peers: {count}", count=profile.peer_count),
+            tr("PrivateKey presente: {value}", value=tr('sim') if profile.has_private_key else tr('não')),
+            tr("PresharedKey presente: {value}", value=tr('sim') if profile.has_preshared_key else tr('não')),
+            tr("Fingerprint da PublicKey: {value}", value=profile.public_key_fingerprint or '-'),
+            tr("Modificado: {value}", value=profile.modified or '-'),
+            tr("Válido: {value}", value=tr('sim') if profile.valid else tr('não')),
         ]
         if profile.errors:
-            lines.append("Erros:")
+            lines.append(tr("Erros:"))
             lines.extend(f"  - {error}" for error in profile.errors)
         if profile.warnings:
-            lines.append("Avisos:")
+            lines.append(tr("Avisos:"))
             lines.extend(f"  - {warning}" for warning in profile.warnings)
         blocks.append("\n".join(lines))
     output.write_text("\n\n".join(blocks) + "\n", encoding="utf-8")
@@ -771,15 +988,15 @@ if QT_AVAILABLE:
             self.table = QTableWidget(0, 9)
             self.table.setHorizontalHeaderLabels(
                 [
-                    "Ativo",
-                    "Arquivo",
+                    tr("Ativo"),
+                    tr("Arquivo"),
                     "Endpoint",
                     "Address",
                     "DNS",
                     "AllowedIPs",
                     "MTU",
                     "Keepalive",
-                    "Válido",
+                    tr("Válido"),
                 ]
             )
             self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -797,8 +1014,10 @@ if QT_AVAILABLE:
             self.details = QPlainTextEdit()
             self.details.setReadOnly(True)
             self.details.setPlaceholderText(
-                "Adicione arquivos .conf para ver as informações de cada perfil.\n\n"
-                "Você também pode arrastar arquivos .conf para esta janela."
+                tr(
+                    "Adicione arquivos .conf para ver as informações de cada perfil.\n\n"
+                    "Você também pode arrastar arquivos .conf para esta janela."
+                )
             )
 
             self.status_label = QLabel()
@@ -806,17 +1025,17 @@ if QT_AVAILABLE:
                 Qt.TextInteractionFlag.TextSelectableByMouse
             )
 
-            add_files_button = QPushButton("Adicionar .conf…")
+            add_files_button = QPushButton(tr("Adicionar .conf…"))
             add_files_button.clicked.connect(self.add_files)
-            add_folder_button = QPushButton("Adicionar pasta…")
+            add_folder_button = QPushButton(tr("Adicionar pasta…"))
             add_folder_button.clicked.connect(self.add_folder)
-            remove_button = QPushButton("Remover selecionado")
+            remove_button = QPushButton(tr("Remover selecionado"))
             remove_button.clicked.connect(self.remove_selected)
-            export_button = QPushButton("Exportar informações…")
+            export_button = QPushButton(tr("Exportar informações…"))
             export_button.clicked.connect(self.export_selected_or_all)
-            self.install_button = QPushButton("Ativar perfil selecionado")
+            self.install_button = QPushButton(tr("Ativar perfil selecionado"))
             self.install_button.clicked.connect(self.install_selected)
-            refresh_button = QPushButton("Atualizar status")
+            refresh_button = QPushButton(tr("Atualizar status"))
             refresh_button.clicked.connect(self.refresh_status)
 
             buttons = QHBoxLayout()
@@ -843,13 +1062,13 @@ if QT_AVAILABLE:
                 QListWidget.SelectionMode.SingleSelection
             )
             self.program_list.setMaximumHeight(110)
-            add_program_button = QPushButton("Adicionar programa…")
+            add_program_button = QPushButton(tr("Adicionar programa…"))
             add_program_button.clicked.connect(self.add_program)
-            remove_program_button = QPushButton("Remover programa")
+            remove_program_button = QPushButton(tr("Remover programa"))
             remove_program_button.clicked.connect(self.remove_program)
-            shortcut_button = QPushButton("Criar atalho (VPN)")
+            shortcut_button = QPushButton(tr("Criar atalho (VPN)"))
             shortcut_button.clicked.connect(self.create_program_shortcut)
-            open_program_button = QPushButton("Abrir agora")
+            open_program_button = QPushButton(tr("Abrir agora"))
             open_program_button.clicked.connect(self.open_program_now)
 
             program_buttons = QHBoxLayout()
@@ -865,30 +1084,34 @@ if QT_AVAILABLE:
             program_layout = QVBoxLayout()
             program_layout.addWidget(
                 QLabel(
-                    "Programas que rodam dentro do mesmo túnel da VPN "
-                    "(Discord, qBittorrent, o que você quiser). Escolha o "
-                    "executável em /usr/bin ou um atalho .desktop."
+                    tr(
+                        "Programas que rodam dentro do mesmo túnel da VPN "
+                        "(Discord, qBittorrent, o que você quiser). Escolha o "
+                        "executável em /usr/bin ou um atalho .desktop."
+                    )
                 )
             )
             program_layout.addWidget(self.program_list)
             program_layout.addLayout(program_buttons)
-            program_group = QGroupBox("Programas no túnel")
+            program_group = QGroupBox(tr("Programas no túnel"))
             program_group.setLayout(program_layout)
 
             # --- DNS dentro do túnel ------------------------------------
-            self.dns_profile_radio = QRadioButton("DNS do perfil .conf (padrão)")
-            self.dns_public_radio = QRadioButton("DNS público confiável:")
-            self.dns_manual_radio = QRadioButton("DNS manual:")
+            self.dns_profile_radio = QRadioButton(tr("DNS do perfil .conf (padrão)"))
+            self.dns_public_radio = QRadioButton(tr("DNS público confiável:"))
+            self.dns_manual_radio = QRadioButton(tr("DNS manual:"))
             self.dns_public_combo = QComboBox()
             self.dns_public_combo.addItems(list(PUBLIC_DNS.keys()))
             self.dns_manual_edit = QLineEdit()
             self.dns_manual_edit.setPlaceholderText(
-                "Ex.: 1.1.1.1, 9.9.9.9 (um ou mais IPs, separados por vírgula)"
+                tr("Ex.: 1.1.1.1, 9.9.9.9 (um ou mais IPs, separados por vírgula)")
             )
             dns_warning = QLabel(
-                "Antes de ativar, confira se o servidor DNS informado está "
-                "respondendo. Se ele não responder, os programas dentro do "
-                "túnel não conseguirão abrir sites nem serviços."
+                tr(
+                    "Antes de ativar, confira se o servidor DNS informado está "
+                    "respondendo. Se ele não responder, os programas dentro do "
+                    "túnel não conseguirão abrir sites nem serviços."
+                )
             )
             dns_warning.setWordWrap(True)
 
@@ -903,15 +1126,17 @@ if QT_AVAILABLE:
             dns_layout = QVBoxLayout()
             dns_layout.addWidget(
                 QLabel(
-                    "Qual DNS os programas do túnel usam. Vale na próxima "
-                    "instalação de perfil."
+                    tr(
+                        "Qual DNS os programas do túnel usam. Vale na próxima "
+                        "instalação de perfil."
+                    )
                 )
             )
             dns_layout.addWidget(self.dns_profile_radio)
             dns_layout.addLayout(dns_public_row)
             dns_layout.addLayout(dns_manual_row)
             dns_layout.addWidget(dns_warning)
-            dns_group = QGroupBox("DNS dentro do túnel")
+            dns_group = QGroupBox(tr("DNS dentro do túnel"))
             dns_group.setLayout(dns_layout)
 
             for radio in (
@@ -929,13 +1154,13 @@ if QT_AVAILABLE:
             self._restore_dns_choice()
 
             # --- IP com VPN x IP sem VPN --------------------------------
-            self.ip_outside_label = QLabel("Seu IP sem VPN: —")
-            self.ip_tunnel_label = QLabel("IP de saída do túnel: —")
+            self.ip_outside_label = QLabel(tr("Seu IP sem VPN: —"))
+            self.ip_tunnel_label = QLabel(tr("IP de saída do túnel: —"))
             for label in (self.ip_outside_label, self.ip_tunnel_label):
                 label.setTextInteractionFlags(
                     Qt.TextInteractionFlag.TextSelectableByMouse
                 )
-            self.ip_button = QPushButton("Atualizar IPs")
+            self.ip_button = QPushButton(tr("Atualizar IPs"))
             self.ip_button.clicked.connect(self.refresh_ips)
             ip_row = QHBoxLayout()
             ip_row.addWidget(self.ip_outside_label, 1)
@@ -945,12 +1170,14 @@ if QT_AVAILABLE:
             ip_layout.addLayout(ip_row)
             ip_layout.addWidget(
                 QLabel(
-                    "O IP de saída só aparece depois que o perfil está "
-                    "instalado e o túnel de pé — importar o .conf sozinho "
-                    "não conecta."
+                    tr(
+                        "O IP de saída só aparece depois que o perfil está "
+                        "instalado e o túnel de pé — importar o .conf sozinho "
+                        "não conecta."
+                    )
                 )
             )
-            ip_group = QGroupBox("IP com VPN x IP sem VPN")
+            ip_group = QGroupBox(tr("IP com VPN x IP sem VPN"))
             ip_group.setLayout(ip_layout)
 
             layout = QVBoxLayout()
@@ -965,7 +1192,7 @@ if QT_AVAILABLE:
             container.setLayout(layout)
             self.setCentralWidget(container)
 
-            add_action = QAction("Adicionar arquivos .conf…", self)
+            add_action = QAction(tr("Adicionar arquivos .conf…"), self)
             add_action.setShortcut("Ctrl+O")
             add_action.triggered.connect(self.add_files)
             self.addAction(add_action)
@@ -1002,9 +1229,9 @@ if QT_AVAILABLE:
         def add_files(self) -> None:
             filenames, _ = QFileDialog.getOpenFileNames(
                 self,
-                "Selecionar configurações WireGuard",
+                tr("Selecionar configurações WireGuard"),
                 self._last_folder(),
-                "Configurações WireGuard (*.conf);;Todos os arquivos (*)",
+                tr("Configurações WireGuard (*.conf);;Todos os arquivos (*)"),
             )
             if filenames:
                 self._remember_folder(filenames[0])
@@ -1012,7 +1239,7 @@ if QT_AVAILABLE:
 
         def add_folder(self) -> None:
             folder = QFileDialog.getExistingDirectory(
-                self, "Selecionar pasta com arquivos .conf", self._last_folder()
+                self, tr("Selecionar pasta com arquivos .conf"), self._last_folder()
             )
             if not folder:
                 return
@@ -1021,8 +1248,8 @@ if QT_AVAILABLE:
             if not paths:
                 QMessageBox.information(
                     self,
-                    "Nenhum perfil encontrado",
-                    "Não encontrei arquivos .conf diretamente nessa pasta.",
+                    tr("Nenhum perfil encontrado"),
+                    tr("Não encontrei arquivos .conf diretamente nessa pasta."),
                 )
                 return
             self.add_paths([str(path) for path in paths])
@@ -1042,8 +1269,11 @@ if QT_AVAILABLE:
             if added and self.profiles:
                 self.table.selectRow(len(self.profiles) - 1)
             self.status_label.setText(
-                f"{len(self.profiles)} perfil(is) carregado(s). "
-                "Chaves privadas nunca são exibidas ou exportadas."
+                tr(
+                    "{count} perfil(is) carregado(s). "
+                    "Chaves privadas nunca são exibidas ou exportadas.",
+                    count=len(self.profiles),
+                )
             )
             self._update_activate_button()
 
@@ -1077,14 +1307,14 @@ if QT_AVAILABLE:
                     ", ".join(profile.allowed_ips) or "-",
                     profile.mtu or "1420*",
                     profile.persistent_keepalive or "-",
-                    "Sim" if profile.valid else "Não",
+                    tr("Sim") if profile.valid else tr("Não"),
                 ]
                 for column, value in enumerate(values):
                     item = QTableWidgetItem(value)
                     if column == 0:
                         item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                         if value:
-                            item.setToolTip("Este é o perfil ativo do túnel.")
+                            item.setToolTip(tr("Este é o perfil ativo do túnel."))
                     if column == 1:
                         item.setToolTip(profile.path)
                     self.table.setItem(row, column, item)
@@ -1105,28 +1335,32 @@ if QT_AVAILABLE:
             if profile is None:
                 return
             lines = [
-                f"Arquivo: {profile.name}",
-                f"Caminho: {profile.path}",
-                f"Endpoint: {profile.endpoint or '-'}",
-                f"Address: {', '.join(profile.addresses) or '-'}",
-                f"DNS: {', '.join(profile.dns) or '-'}",
-                f"AllowedIPs: {', '.join(profile.allowed_ips) or '-'}",
-                f"MTU: {profile.mtu or '1420 (padrão do helper)'}",
-                f"PersistentKeepalive: {profile.persistent_keepalive or '-'}",
-                f"Peers: {profile.peer_count}",
-                f"PrivateKey presente: {'sim' if profile.has_private_key else 'não'}",
-                f"PresharedKey presente: {'sim' if profile.has_preshared_key else 'não'}",
-                f"Fingerprint da PublicKey: {profile.public_key_fingerprint or '-'}",
-                f"Modificado: {profile.modified or '-'}",
-                f"Válido: {'sim' if profile.valid else 'não'}",
-                "Ativo no túnel: "
-                + ("sim ✓" if is_active_profile(profile, self.active_profile) else "não"),
+                tr("Arquivo: {name}", name=profile.name),
+                tr("Caminho: {path}", path=profile.path),
+                tr("Endpoint: {value}", value=profile.endpoint or '-'),
+                tr("Address: {value}", value=', '.join(profile.addresses) or '-'),
+                tr("DNS: {value}", value=', '.join(profile.dns) or '-'),
+                tr("AllowedIPs: {value}", value=', '.join(profile.allowed_ips) or '-'),
+                tr("MTU: {value}", value=profile.mtu or tr('1420 (padrão do helper)')),
+                tr("PersistentKeepalive: {value}", value=profile.persistent_keepalive or '-'),
+                tr("Peers: {count}", count=profile.peer_count),
+                tr("PrivateKey presente: {value}", value=tr('sim') if profile.has_private_key else tr('não')),
+                tr("PresharedKey presente: {value}", value=tr('sim') if profile.has_preshared_key else tr('não')),
+                tr("Fingerprint da PublicKey: {value}", value=profile.public_key_fingerprint or '-'),
+                tr("Modificado: {value}", value=profile.modified or '-'),
+                tr("Válido: {value}", value=tr('sim') if profile.valid else tr('não')),
+                tr(
+                    "Ativo no túnel: {value}",
+                    value=tr("sim ✓")
+                    if is_active_profile(profile, self.active_profile)
+                    else tr("não"),
+                ),
             ]
             if profile.errors:
-                lines.extend(["", "Erros:"])
+                lines.extend(["", tr("Erros:")])
                 lines.extend(f"- {error}" for error in profile.errors)
             if profile.warnings:
-                lines.extend(["", "Avisos:"])
+                lines.extend(["", tr("Avisos:")])
                 lines.extend(f"- {warning}" for warning in profile.warnings)
             self.details.setPlainText("\n".join(lines))
 
@@ -1190,9 +1424,9 @@ if QT_AVAILABLE:
         def add_program(self) -> None:
             filename, _ = QFileDialog.getOpenFileName(
                 self,
-                "Escolher programa para o túnel",
+                tr("Escolher programa para o túnel"),
                 "/usr/bin",
-                "Todos os arquivos (*);;Atalhos (*.desktop)",
+                tr("Todos os arquivos (*);;Atalhos (*.desktop)"),
             )
             if not filename:
                 return
@@ -1200,17 +1434,19 @@ if QT_AVAILABLE:
             if program is None:
                 QMessageBox.warning(
                     self,
-                    "Programa não reconhecido",
-                    "Não consegui identificar um executável nesse arquivo.\n\n"
-                    "Escolha um programa executável (ex.: /usr/bin/qbittorrent) "
-                    "ou um atalho .desktop de /usr/share/applications.",
+                    tr("Programa não reconhecido"),
+                    tr(
+                        "Não consegui identificar um executável nesse arquivo.\n\n"
+                        "Escolha um programa executável (ex.: /usr/bin/qbittorrent) "
+                        "ou um atalho .desktop de /usr/share/applications."
+                    ),
                 )
                 return
             if any(existing.path == program.path for existing in self.programs):
                 QMessageBox.information(
                     self,
-                    "Programa já está na lista",
-                    f"{program.name} ({program.path}) já está nos programas do túnel.",
+                    tr("Programa já está na lista"),
+                    tr("{name} ({path}) já está nos programas do túnel.", name=program.name, path=program.path),
                 )
                 return
             self.programs.append(program)
@@ -1218,8 +1454,11 @@ if QT_AVAILABLE:
             self._refresh_program_list()
             self.program_list.setCurrentRow(len(self.programs) - 1)
             self.status_label.setText(
-                f"{program.name} adicionado ao túnel. "
-                "Crie o atalho (VPN) para abrir pelo menu."
+                tr(
+                    "{name} adicionado ao túnel. "
+                    "Crie o atalho (VPN) para abrir pelo menu.",
+                    name=program.name,
+                )
             )
 
         def remove_program(self) -> None:
@@ -1229,22 +1468,22 @@ if QT_AVAILABLE:
             self.programs.remove(program)
             self._save_programs()
             self._refresh_program_list()
-            self.status_label.setText(f"{program.name} removido da lista do túnel.")
+            self.status_label.setText(tr("{name} removido da lista do túnel.", name=program.name))
 
         def create_program_shortcut(self) -> None:
             program = self._selected_program()
             if program is None:
                 QMessageBox.information(
                     self,
-                    "Selecione um programa",
-                    "Adicione e selecione um programa na lista do túnel.",
+                    tr("Selecione um programa"),
+                    tr("Adicione e selecione um programa na lista do túnel."),
                 )
                 return
             try:
                 destination = write_program_shortcut(program)
             except OSError as exc:
                 QMessageBox.critical(
-                    self, "Erro ao criar atalho", f"Não consegui gravar o atalho:\n{exc}"
+                    self, tr("Erro ao criar atalho"), tr("Não consegui gravar o atalho:\n{error}", error=exc)
                 )
                 return
             try:
@@ -1258,9 +1497,13 @@ if QT_AVAILABLE:
                 pass
             QMessageBox.information(
                 self,
-                "Atalho criado",
-                f"Atalho '{program.name} (VPN)' criado em:\n{destination}\n\n"
-                "Ele já deve aparecer no menu de aplicativos.",
+                tr("Atalho criado"),
+                tr(
+                    "Atalho '{name} (VPN)' criado em:\n{destination}\n\n"
+                    "Ele já deve aparecer no menu de aplicativos.",
+                    name=program.name,
+                    destination=destination,
+                ),
             )
 
         def open_program_now(self) -> None:
@@ -1268,15 +1511,15 @@ if QT_AVAILABLE:
             if program is None:
                 QMessageBox.information(
                     self,
-                    "Selecione um programa",
-                    "Adicione e selecione um programa na lista do túnel.",
+                    tr("Selecione um programa"),
+                    tr("Adicione e selecione um programa na lista do túnel."),
                 )
                 return
             if not Path(VPN_LAUNCHER).exists():
                 QMessageBox.critical(
                     self,
-                    "Launcher não instalado",
-                    f"Não encontrei {VPN_LAUNCHER}. Execute primeiro o instalador.",
+                    tr("Launcher não instalado"),
+                    tr("Não encontrei {path}. Execute primeiro o instalador.", path=VPN_LAUNCHER),
                 )
                 return
             try:
@@ -1289,8 +1532,8 @@ if QT_AVAILABLE:
             except OSError as exc:
                 QMessageBox.critical(
                     self,
-                    "Erro ao abrir programa",
-                    f"Não consegui iniciar o launcher:\n{exc}",
+                    tr("Erro ao abrir programa"),
+                    tr("Não consegui iniciar o launcher:\n{error}", error=exc),
                 )
 
         # --- DNS dentro do túnel ----------------------------------------
@@ -1335,13 +1578,13 @@ if QT_AVAILABLE:
             if self.ip_processes:
                 return
             self.ip_button.setEnabled(False)
-            self.ip_outside_label.setText("Seu IP sem VPN: consultando…")
-            self.ip_tunnel_label.setText("IP de saída do túnel: consultando…")
+            self.ip_outside_label.setText(tr("Seu IP sem VPN: consultando…"))
+            self.ip_tunnel_label.setText(tr("IP de saída do túnel: consultando…"))
             # Fora do túnel: consulta direta, sem senha.
             self._start_ip_process(
                 ["curl", "-fsS", "--max-time", "8", IP_ECHO_URL],
                 self.ip_outside_label,
-                "Seu IP sem VPN",
+                tr("Seu IP sem VPN"),
             )
             # Dentro do túnel: só pede senha se o serviço estiver de pé.
             try:
@@ -1359,15 +1602,16 @@ if QT_AVAILABLE:
                 self._start_ip_process(
                     ["pkexec", HELPER, "exit-ip"],
                     self.ip_tunnel_label,
-                    "IP de saída do túnel",
+                    tr("IP de saída do túnel"),
                 )
             else:
-                self.ip_tunnel_label.setText("IP de saída do túnel: túnel desligado")
+                self.ip_tunnel_label.setText(tr("IP de saída do túnel: túnel desligado"))
                 self._ip_process_done()
 
         def _start_ip_process(
             self, program_and_args: list[str], label: QLabel, title: str
         ) -> None:
+            title = tr(title)
             process = QProcess(self)
             self.ip_processes.append(process)
             process.setProgram(program_and_args[0])
@@ -1381,15 +1625,15 @@ if QT_AVAILABLE:
                 if exit_code == 0 and ip:
                     label.setText(f"{title}: {ip}")
                 elif "túnel desligado" in output:
-                    label.setText(f"{title}: túnel desligado")
+                    label.setText(tr("{title}: túnel desligado", title=title))
                 else:
-                    label.setText(f"{title}: não consegui consultar")
+                    label.setText(tr("{title}: não consegui consultar", title=title))
                 if process in self.ip_processes:
                     self.ip_processes.remove(process)
                 self._ip_process_done()
 
             def errored(_error: QProcess.ProcessError) -> None:
-                label.setText(f"{title}: não consegui consultar")
+                label.setText(tr("{title}: não consegui consultar", title=title))
                 if process in self.ip_processes:
                     self.ip_processes.remove(process)
                 self._ip_process_done()
@@ -1405,22 +1649,22 @@ if QT_AVAILABLE:
         def export_selected_or_all(self) -> None:
             if not self.profiles:
                 QMessageBox.information(
-                    self, "Nada para exportar", "Adicione pelo menos um arquivo .conf."
+                    self, tr("Nada para exportar"), tr("Adicione pelo menos um arquivo .conf.")
                 )
                 return
 
             selected = self._selected_profile()
             if selected is not None and len(self.profiles) > 1:
                 dialog = QMessageBox(self)
-                dialog.setWindowTitle("Exportar informações")
+                dialog.setWindowTitle(tr("Exportar informações"))
                 dialog.setText(
-                    "Exportar somente o perfil selecionado ou todos os perfis carregados?"
+                    tr("Exportar somente o perfil selecionado ou todos os perfis carregados?")
                 )
                 selected_button = dialog.addButton(
-                    "Somente selecionado", QMessageBox.ButtonRole.AcceptRole
+                    tr("Somente selecionado"), QMessageBox.ButtonRole.AcceptRole
                 )
                 all_button = dialog.addButton(
-                    "Todos os perfis", QMessageBox.ButtonRole.ActionRole
+                    tr("Todos os perfis"), QMessageBox.ButtonRole.ActionRole
                 )
                 dialog.addButton(QMessageBox.StandardButton.Cancel)
                 dialog.setDefaultButton(all_button)
@@ -1435,15 +1679,15 @@ if QT_AVAILABLE:
             else:
                 profiles = [selected] if selected is not None else list(self.profiles)
             default_name = (
-                f"{Path(profiles[0].name).stem}-informacoes.json"
+                f"{Path(profiles[0].name).stem}{tr('-informacoes.json')}"
                 if len(profiles) == 1
-                else "perfis-wireguard-informacoes.json"
+                else tr("perfis-wireguard-informacoes.json")
             )
             destination, _ = QFileDialog.getSaveFileName(
                 self,
-                "Exportar informações dos perfis",
+                tr("Exportar informações dos perfis"),
                 str(Path(self._last_folder()) / default_name),
-                "JSON (*.json);;CSV (*.csv);;Texto (*.txt)",
+                tr("JSON (*.json);;CSV (*.csv);;Texto (*.txt)"),
             )
             if not destination:
                 return
@@ -1451,36 +1695,39 @@ if QT_AVAILABLE:
                 export_metadata(profiles, destination)
             except OSError as exc:
                 QMessageBox.critical(
-                    self, "Erro ao exportar", f"Não consegui gravar o arquivo:\n{exc}"
+                    self, tr("Erro ao exportar"), tr("Não consegui gravar o arquivo:\n{error}", error=exc)
                 )
                 return
             self._remember_folder(destination)
             QMessageBox.information(
                 self,
-                "Exportação concluída",
-                "Informações exportadas sem PrivateKey nem PresharedKey:\n"
-                f"{destination}",
+                tr("Exportação concluída"),
+                tr(
+                    "Informações exportadas sem PrivateKey nem PresharedKey:\n"
+                    "{destination}",
+                    destination=destination,
+                ),
             )
 
         def install_selected(self) -> None:
             profile = self._selected_profile()
             if profile is None:
                 QMessageBox.information(
-                    self, "Selecione um perfil", "Selecione um arquivo .conf na tabela."
+                    self, tr("Selecione um perfil"), tr("Selecione um arquivo .conf na tabela.")
                 )
                 return
             if not profile.valid:
                 QMessageBox.warning(
                     self,
-                    "Perfil inválido",
-                    "Corrija os erros mostrados nos detalhes antes de instalar este perfil.",
+                    tr("Perfil inválido"),
+                    tr("Corrija os erros mostrados nos detalhes antes de instalar este perfil."),
                 )
                 return
             if not Path(HELPER).exists():
                 QMessageBox.critical(
                     self,
-                    "Helper não instalado",
-                    f"Não encontrei {HELPER}. Execute primeiro o instalador.",
+                    tr("Helper não instalado"),
+                    tr("Não encontrei {path}. Execute primeiro o instalador.", path=HELPER),
                 )
                 return
 
@@ -1492,7 +1739,7 @@ if QT_AVAILABLE:
                     manual_text=self.dns_manual_edit.text(),
                 )
             except ValueError as exc:
-                QMessageBox.warning(self, "DNS inválido", str(exc))
+                QMessageBox.warning(self, tr("DNS inválido"), str(exc))
                 return
             servers, _error = dns_servers_for_choice(
                 self._dns_mode(),
@@ -1500,19 +1747,23 @@ if QT_AVAILABLE:
                 self.dns_manual_edit.text(),
             )
             dns_summary = (
-                ", ".join(servers) if servers else "o DNS do próprio perfil"
+                ", ".join(servers) if servers else tr("o DNS do próprio perfil")
             )
 
             answer = QMessageBox.question(
                 self,
-                "Ativar perfil",
-                f"Ativar '{profile.name}' como perfil do túnel?\n\n"
-                "A conexão do túnel vai cair e voltar com o servidor novo, "
-                "e os programas abertos dentro dele (Discord, qBittorrent…) "
-                "vão perder a conexão — fecha eles antes, tá?\n\n"
-                "O arquivo será copiado para /etc/wireguard/wg-discord.conf "
-                "com permissão 600, o serviço do túnel será reiniciado e o "
-                f"DNS dentro do túnel será: {dns_summary}.",
+                tr("Ativar perfil"),
+                tr(
+                    "Ativar '{name}' como perfil do túnel?\n\n"
+                    "A conexão do túnel vai cair e voltar com o servidor novo, "
+                    "e os programas abertos dentro dele (Discord, qBittorrent…) "
+                    "vão perder a conexão — fecha eles antes, tá?\n\n"
+                    "O arquivo será copiado para /etc/wireguard/wg-discord.conf "
+                    "com permissão 600, o serviço do túnel será reiniciado e o "
+                    "DNS dentro do túnel será: {dns}.",
+                    name=profile.name,
+                    dns=dns_summary,
+                ),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No,
             )
@@ -1521,7 +1772,7 @@ if QT_AVAILABLE:
 
             self._save_dns_choice()
             self.install_button.setEnabled(False)
-            self.status_label.setText("Aguardando autorização e ativando perfil…")
+            self.status_label.setText(tr("Aguardando autorização e ativando perfil…"))
             process = QProcess(self)
             self.install_process = process
             process.setProgram("pkexec")
@@ -1550,19 +1801,19 @@ if QT_AVAILABLE:
             if exit_code == 0:
                 QMessageBox.information(
                     self,
-                    "Perfil ativo",
-                    output or "Perfil ativado e serviço reiniciado.",
+                    tr("Perfil ativo"),
+                    output or tr("Perfil ativado e serviço reiniciado."),
                 )
                 self.refresh_ips()
             else:
                 QMessageBox.critical(
                     self,
-                    "Falha ao ativar",
-                    output or f"O helper terminou com código {exit_code}.",
+                    tr("Falha ao ativar"),
+                    output or tr("O helper terminou com código {code}.", code=exit_code),
                 )
 
         def _install_error(self, _error: QProcess.ProcessError) -> None:
-            self.status_label.setText("Não foi possível iniciar o pkexec.")
+            self.status_label.setText(tr("Não foi possível iniciar o pkexec."))
             self.install_process = None
             self._update_activate_button()
 
@@ -1575,15 +1826,21 @@ if QT_AVAILABLE:
                     text=True,
                     timeout=3,
                 )
-                state = result.stdout.strip() or "desconhecido"
+                state = result.stdout.strip() or tr("desconhecido")
             except (OSError, subprocess.SubprocessError):
-                state = "indisponível"
+                state = tr("indisponível")
             self.active_profile = read_active_record()
             active_name = (self.active_profile or {}).get("name", "")
-            active_text = f" · Perfil ativo: {active_name}" if active_name else ""
+            active_text = tr(" · Perfil ativo: {name}", name=active_name) if active_name else ""
             self.status_label.setText(
-                f"Serviço {SERVICE}: {state} · "
-                f"Perfis carregados na GUI: {len(self.profiles)}{active_text}"
+                tr(
+                    "Serviço {service}: {state} · "
+                    "Perfis carregados na GUI: {count}{active}",
+                    service=SERVICE,
+                    state=state,
+                    count=len(self.profiles),
+                    active=active_text,
+                )
             )
             selected = self._selected_index()
             self._refresh_table()
@@ -1616,7 +1873,7 @@ if QT_AVAILABLE:
 def main(argv: list[str]) -> int:
     if not QT_AVAILABLE:
         print(
-            "PyQt6 não está instalado. No CachyOS/Arch, instale o pacote python-pyqt6.",
+            tr("PyQt6 não está instalado. No CachyOS/Arch, instale o pacote python-pyqt6."),
             file=sys.stderr,
         )
         return 1
