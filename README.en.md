@@ -25,7 +25,7 @@ Features:
 - Tunnel DNS choice: the profile's, a well-known public one
   (Cloudflare, Quad9, Google), or manual
 - Public IP without VPN and tunnel exit IP side by side
-- Program list with `Program (NordVPN)` shortcuts in the application menu,
+- Program list with `Program (VPN)` shortcuts in the application menu,
   using each program's own icon
 - Export profile information as JSON, CSV, or TXT
   (**key-free**: `PrivateKey` and `PresharedKey` are never shown or exported)
@@ -35,9 +35,9 @@ Features:
 No mystery, it goes like this:
 
 1. You add a program to the list (for example, Discord) and click
-   **Create shortcut (NordVPN)**.
+   **Create shortcut (VPN)**.
 2. A new shortcut appears in the application menu, named
-   **Discord (NordVPN)** — same icon, just with "(NordVPN)" beside it.
+   **Discord (VPN)** — same icon, just with "(VPN)" beside it.
    The regular Discord shortcut still exists and opens without VPN, as
    always.
 3. When you open the new shortcut, the system asks for your **password**.

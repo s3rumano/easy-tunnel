@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # instalar-discord-vpn.sh — v6, controlador do túnel VPN
-# NordVPN WireGuard em network namespace: Discord, qBittorrent e outros
-# programas escolhidos na GUI (atalhos "Programa (NordVPN)") usam o
+# WireGuard em network namespace: Discord, qBittorrent e outros
+# programas escolhidos na GUI (atalhos "Programa (VPN)") usam o
 # mesmo túnel. Nomes internos (serviço/namespace/helper) continuam os
 # mesmos das versões anteriores, para não quebrar a instalação existente.
 # CachyOS / Arch Linux + KDE Plasma
@@ -25,7 +25,7 @@ LAUNCHER="/usr/local/bin/discord-vpn-launcher"
 VPN_LAUNCHER="/usr/local/bin/vpn-launcher"
 GUI_DEST="/usr/local/bin/discord-vpn-gui"
 SERVICE="/etc/systemd/system/discord-vpn.service"
-DESKTOP_DISCORD="/usr/share/applications/discord-nordvpn.desktop"
+DESKTOP_DISCORD="/usr/share/applications/discord-vpn.desktop"
 DESKTOP_GUI="/usr/share/applications/discord-vpn-gui.desktop"
 INSTALLED_CONF="/etc/wireguard/wg-discord.conf"
 
@@ -489,7 +489,7 @@ set -Eeuo pipefail
 show_error() {
     local message="$1"
     if command -v kdialog >/dev/null 2>&1 && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
-        kdialog --title "Discord (NordVPN)" --error "$message" >/dev/null 2>&1 || true
+        kdialog --title "Discord (VPN)" --error "$message" >/dev/null 2>&1 || true
     else
         printf '%s\n' "$message" >&2
     fi
@@ -510,7 +510,7 @@ if [[ $EUID -ne 0 ]]; then
     # Se o Discord já estiver aberto fora do namespace, uma segunda chamada
     # pode ser entregue à instância existente e escapar da VPN.
     if pgrep -ix discord >/dev/null 2>&1; then
-        show_error "O Discord já está aberto. Feche-o completamente e abra pelo atalho 'Discord (NordVPN)'."
+        show_error "O Discord já está aberto. Feche-o completamente e abra pelo atalho 'Discord (VPN)'."
         exit 1
     fi
 
@@ -573,7 +573,7 @@ NS="discord-vpn"
 show_error() {
     local message="$1"
     if command -v kdialog >/dev/null 2>&1 && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
-        kdialog --title "Programa (NordVPN)" --error "$message" >/dev/null 2>&1 || true
+        kdialog --title "Programa (VPN)" --error "$message" >/dev/null 2>&1 || true
     else
         printf '%s\n' "$message" >&2
     fi
@@ -616,7 +616,7 @@ if [[ $EUID -ne 0 ]]; then
         [[ -n "$pid" ]] || continue
         pid_ns="$(ip netns identify "$pid" 2>/dev/null || true)"
         if [[ "$pid_ns" != "$NS" ]]; then
-            show_error "O $PROGRAM_NAME já está aberto fora da VPN. Feche-o completamente e abra pelo atalho '$PROGRAM_NAME (NordVPN)'."
+            show_error "O $PROGRAM_NAME já está aberto fora da VPN. Feche-o completamente e abra pelo atalho '$PROGRAM_NAME (VPN)'."
             exit 1
         fi
     done < <(pgrep -ix -- "$escaped_name" 2>/dev/null || true)
@@ -669,7 +669,7 @@ install -o root -g root -m 755 "${TMPDIR_INSTALL}/vpn-launcher" "$VPN_LAUNCHER"
 # ---------------------------------------------------------------------------
 cat > "${TMPDIR_INSTALL}/discord-vpn.service" <<'UNIT_EOF'
 [Unit]
-Description=NordVPN WireGuard isolada (túnel de programas)
+Description=WireGuard isolada (túnel de programas)
 Wants=network-online.target
 After=network-online.target
 ConditionPathExists=/etc/wireguard/wg-discord.conf
@@ -687,10 +687,10 @@ WantedBy=multi-user.target
 UNIT_EOF
 install -o root -g root -m 644 "${TMPDIR_INSTALL}/discord-vpn.service" "$SERVICE"
 
-cat > "${TMPDIR_INSTALL}/discord-nordvpn.desktop" <<'DESKTOP_EOF'
+cat > "${TMPDIR_INSTALL}/discord-vpn.desktop" <<'DESKTOP_EOF'
 [Desktop Entry]
-Name=Discord (NordVPN)
-Comment=Abre o Discord pelo túnel NordVPN
+Name=Discord (VPN)
+Comment=Abre o Discord pelo túnel VPN
 Exec=/usr/local/bin/discord-vpn-launcher %U
 Icon=discord
 Terminal=false
@@ -698,7 +698,7 @@ Type=Application
 Categories=Network;InstantMessaging;
 StartupNotify=true
 DESKTOP_EOF
-install -o root -g root -m 644 "${TMPDIR_INSTALL}/discord-nordvpn.desktop" "$DESKTOP_DISCORD"
+install -o root -g root -m 644 "${TMPDIR_INSTALL}/discord-vpn.desktop" "$DESKTOP_DISCORD"
 
 cat > "${TMPDIR_INSTALL}/discord-vpn-gui.desktop" <<'DESKTOP_EOF'
 [Desktop Entry]
@@ -745,6 +745,6 @@ else
 fi
 
 say "Abra 'Controlador do Túnel VPN' no menu do KDE, adicione um ou vários .conf e instale o perfil escolhido."
-say "Depois abra os programas pelos atalhos 'Programa (NordVPN)' (o do Discord continua existindo)."
-say "Na área 'Programas no túnel' da GUI dá para adicionar outros programas (ex.: qBittorrent) e criar atalhos 'Programa (NordVPN)' no menu."
+say "Depois abra os programas pelos atalhos 'Programa (VPN)' (o do Discord continua existindo)."
+say "Na área 'Programas no túnel' da GUI dá para adicionar outros programas (ex.: qBittorrent) e criar atalhos 'Programa (VPN)' no menu."
 say "Status: sudo /usr/local/sbin/discord-vpn status"

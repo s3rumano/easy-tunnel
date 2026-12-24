@@ -26,7 +26,7 @@ Recursos:
   (Cloudflare, Quad9, Google) ou manual
 - IP público sem VPN e IP de saída do túnel lado a lado
 - Lista de programas no túnel, com criação de atalhos
-  `Programa (NordVPN)` no menu de aplicativos, com o ícone do programa
+  `Programa (VPN)` no menu de aplicativos, com o ícone do programa
 - Exportação das informações dos perfis em JSON, CSV ou TXT
   (**sem chaves**: `PrivateKey` e `PresharedKey` nunca são exibidas nem
   exportadas)
@@ -36,9 +36,9 @@ Recursos:
 Sem mistério, é assim:
 
 1. Você adiciona um programa na lista (por exemplo, o Discord) e clica em
-   **Criar atalho (NordVPN)**.
+   **Criar atalho (VPN)**.
 2. Aparece um atalho novo no menu de aplicativos, com o nome
-   **Discord (NordVPN)** — o mesmo ícone, só com o "(NordVPN)" do lado.
+   **Discord (VPN)** — o mesmo ícone, só com o "(VPN)" do lado.
    O atalho normal do Discord continua existindo e abre sem VPN, como sempre.
 3. Ao abrir pelo atalho novo, o sistema pede sua **senha**. Isso é normal e
    esperado: criar a "salinha" de rede separada e colocar o programa dentro

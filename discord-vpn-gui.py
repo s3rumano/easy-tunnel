@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Controlador do túnel VPN (WireGuard/NordVPN em namespace isolado).
+"""Controlador do túnel VPN (WireGuard em namespace isolado).
 
 A GUI roda como usuário comum. Ela lê arquivos .conf escolhidos pelo usuário,
 mostra somente metadados seguros e pede autorização via pkexec apenas na hora
@@ -371,7 +371,7 @@ def find_program_icon(
 
     Compara o caminho resolvido do Exec com o binário e, como segunda
     chance, o basename. Ignora os atalhos que nós mesmos criamos
-    (*-nordvpn.desktop) para não herdar o ícone de fallback deles.
+    (*-vpn.desktop) para não herdar o ícone de fallback deles.
     Devolve "" se não encontrar.
     """
     target = Path(program_path).expanduser()
@@ -391,7 +391,7 @@ def find_program_icon(
         if not folder.is_dir():
             continue
         for desktop_file in sorted(folder.glob("*.desktop")):
-            if desktop_file.name.endswith("-nordvpn.desktop"):
+            if desktop_file.name.endswith(("-vpn.desktop", "-nordvpn.desktop")):
                 continue
             parsed = parse_desktop_file(desktop_file)
             if parsed is None or not parsed.icon:
@@ -437,8 +437,8 @@ def _desktop_exec_quote(value: str) -> str:
 def desktop_entry_content(program: TunnelProgram, launcher: str = VPN_LAUNCHER) -> str:
     lines = [
         "[Desktop Entry]",
-        f"Name={program.name} (NordVPN)",
-        f"Comment=Abre o {program.name} pelo túnel NordVPN",
+        f"Name={program.name} (VPN)",
+        f"Comment=Abre o {program.name} pelo túnel VPN",
         f"Exec={_desktop_exec_quote(launcher)} {_desktop_exec_quote(program.path)} %U",
     ]
     # Nunca deixar o atalho sem ícone: sem ícone próprio, usa a
@@ -461,7 +461,7 @@ def write_program_shortcut(
     applications_dir: str | Path | None = None,
     launcher: str = VPN_LAUNCHER,
 ) -> Path:
-    """Grava ~/.local/share/applications/<slug>-nordvpn.desktop."""
+    """Grava ~/.local/share/applications/<slug>-vpn.desktop."""
     directory = (
         Path(applications_dir).expanduser()
         if applications_dir is not None
@@ -473,7 +473,7 @@ def write_program_shortcut(
         # atalho cai no ícone da estrada (FALLBACK_ICON).
         program.icon = find_program_icon(program.path)
     directory.mkdir(parents=True, exist_ok=True)
-    destination = directory / f"{slugify_program_name(program.name)}-nordvpn.desktop"
+    destination = directory / f"{slugify_program_name(program.name)}-vpn.desktop"
     destination.write_text(desktop_entry_content(program, launcher), encoding="utf-8")
     destination.chmod(0o644)
     return destination
@@ -600,7 +600,7 @@ def parse_profile(path: str | Path) -> ProfileInfo:
     for value in interface.get("dns", []):
         info.dns.extend(_split_list(value))
     if not info.dns:
-        info.warnings.append("DNS ausente; o helper usará o DNS padrão da NordVPN.")
+        info.warnings.append("DNS ausente; o helper usará o DNS padrão do provedor.")
     for server in info.dns:
         try:
             ipaddress.ip_address(server)
@@ -847,7 +847,7 @@ if QT_AVAILABLE:
             add_program_button.clicked.connect(self.add_program)
             remove_program_button = QPushButton("Remover programa")
             remove_program_button.clicked.connect(self.remove_program)
-            shortcut_button = QPushButton("Criar atalho (NordVPN)")
+            shortcut_button = QPushButton("Criar atalho (VPN)")
             shortcut_button.clicked.connect(self.create_program_shortcut)
             open_program_button = QPushButton("Abrir agora")
             open_program_button.clicked.connect(self.open_program_now)
@@ -1219,7 +1219,7 @@ if QT_AVAILABLE:
             self.program_list.setCurrentRow(len(self.programs) - 1)
             self.status_label.setText(
                 f"{program.name} adicionado ao túnel. "
-                "Crie o atalho (NordVPN) para abrir pelo menu."
+                "Crie o atalho (VPN) para abrir pelo menu."
             )
 
         def remove_program(self) -> None:
@@ -1259,7 +1259,7 @@ if QT_AVAILABLE:
             QMessageBox.information(
                 self,
                 "Atalho criado",
-                f"Atalho '{program.name} (NordVPN)' criado em:\n{destination}\n\n"
+                f"Atalho '{program.name} (VPN)' criado em:\n{destination}\n\n"
                 "Ele já deve aparecer no menu de aplicativos.",
             )
 
