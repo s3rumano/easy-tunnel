@@ -31,6 +31,27 @@ Recursos:
   (**sem chaves**: `PrivateKey` e `PresharedKey` nunca são exibidas nem
   exportadas)
 
+## Para quem está chegando no Linux agora
+
+Sem mistério, é assim:
+
+1. Você adiciona um programa na lista (por exemplo, o Discord) e clica em
+   **Criar atalho (NordVPN)**.
+2. Aparece um atalho novo no menu de aplicativos, com o nome
+   **Discord (NordVPN)** — o mesmo ícone, só com o "(NordVPN)" do lado.
+   O atalho normal do Discord continua existindo e abre sem VPN, como sempre.
+3. Ao abrir pelo atalho novo, o sistema pede sua **senha**. Isso é normal e
+   esperado: criar a "salinha" de rede separada e colocar o programa dentro
+   dela é uma operação que o Linux só permite com permissão de administrador.
+   A senha serve só para abrir essa porta — o programa em si roda como o seu
+   usuário normal, sem poder de administrador, e nada é instalado nem
+   alterado no sistema nesse momento.
+4. Pronto: aquela janela do Discord está usando a VPN. Todo o resto do
+   computador, não.
+
+Se você fechar o programa e abrir de novo pelo atalho, a senha é pedida de
+novo. É o comportamento esperado, não é erro.
+
 ## VPNs compatíveis e os arquivos `.conf`
 
 Funciona com qualquer VPN que forneça configuração WireGuard — por exemplo

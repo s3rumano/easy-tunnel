@@ -30,6 +30,28 @@ Features:
 - Export profile information as JSON, CSV, or TXT
   (**key-free**: `PrivateKey` and `PresharedKey` are never shown or exported)
 
+## New to Linux? Start here
+
+No mystery, it goes like this:
+
+1. You add a program to the list (for example, Discord) and click
+   **Create shortcut (NordVPN)**.
+2. A new shortcut appears in the application menu, named
+   **Discord (NordVPN)** — same icon, just with "(NordVPN)" beside it.
+   The regular Discord shortcut still exists and opens without VPN, as
+   always.
+3. When you open the new shortcut, the system asks for your **password**.
+   That is normal and expected: creating the separate network "room" and
+   putting the program inside it is an operation Linux only allows with
+   administrator permission. The password only opens that door — the
+   program itself runs as your normal user, with no administrator power,
+   and nothing is installed or changed on the system at that moment.
+4. Done: that Discord window is using the VPN. Everything else on the
+   computer is not.
+
+If you close the program and open it again from the shortcut, the password
+is asked again. That is expected behavior, not an error.
+
 ## Compatible VPNs and the `.conf` files
 
 Works with any VPN that provides WireGuard configurations — for example
