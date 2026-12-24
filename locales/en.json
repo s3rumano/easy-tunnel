@@ -1,0 +1,15 @@
+{
+  "app.title": "VPN Tunnel — Controller",
+  "profiles.active": "Active",
+  "profiles.activate": "Activate selected profile",
+  "profiles.already_active": "Profile already active ✓",
+  "programs.title": "Programs in the tunnel",
+  "programs.add": "Add program…",
+  "programs.remove": "Remove program",
+  "programs.shortcut": "Create shortcut (NordVPN)",
+  "programs.open": "Open now",
+  "dns.warning": "Before activating, check that the DNS server you entered is responding. If it does not respond, programs inside the tunnel will not be able to open sites or services.",
+  "ip.without_vpn": "Your IP without VPN",
+  "ip.tunnel_exit": "Tunnel exit IP",
+  "ip.refresh": "Refresh IPs"
+}

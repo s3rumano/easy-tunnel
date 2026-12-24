@@ -1,0 +1,15 @@
+{
+  "app.title": "Túnel VPN — Controlador",
+  "profiles.active": "Ativo",
+  "profiles.activate": "Ativar perfil selecionado",
+  "profiles.already_active": "Perfil já ativo ✓",
+  "programs.title": "Programas no túnel",
+  "programs.add": "Adicionar programa…",
+  "programs.remove": "Remover programa",
+  "programs.shortcut": "Criar atalho (NordVPN)",
+  "programs.open": "Abrir agora",
+  "dns.warning": "Antes de ativar, confira se o servidor DNS informado está respondendo. Se ele não responder, os programas dentro do túnel não conseguirão abrir sites nem serviços.",
+  "ip.without_vpn": "Seu IP sem VPN",
+  "ip.tunnel_exit": "IP de saída do túnel",
+  "ip.refresh": "Atualizar IPs"
+}
