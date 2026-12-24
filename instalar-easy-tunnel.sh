@@ -714,6 +714,11 @@ StartupNotify=true
 StartupWMClass=easy-tunnel
 DESKTOP_EOF
 install -o root -g root -m 644 "${TMPDIR_INSTALL}/easy-tunnel.desktop" "$DESKTOP_GUI"
+# Remove os nomes antigos (pré Easy Tunnel) para não sobrar atalho velho
+# no menu abrindo a GUI antiga em português.
+rm -f /usr/share/applications/discord-vpn-gui.desktop \
+      /usr/local/bin/discord-vpn-gui \
+      /usr/share/icons/hicolor/scalable/apps/discord-vpn-gui.svg
 
 systemctl daemon-reload
 systemctl enable discord-vpn.service >/dev/null
