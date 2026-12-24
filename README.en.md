@@ -19,11 +19,15 @@ system — browser, games, updates — stays on your normal connection.
 
 Features:
 
-- Import one or many `.conf` files (files or a whole folder), with details
-  for each profile: endpoint, address, DNS, routes, MTU, keepalive, validity
+- Import one or many `.conf` files (files or a whole folder) into the
+  protected **profile vault**, with details for each profile: endpoint,
+  address, DNS, routes, MTU, keepalive, validity
 - Visual indicator of the active profile and one-click server switching
 - Tunnel DNS choice: the profile's, a well-known public one
   (Cloudflare, Quad9, Google), or manual
+- **Enable IPv6 in the tunnel** toggle (off by default): off, the
+  tunnel stays IPv4-only; on, IPv6 only comes in if the profile has an
+  IPv6 address
 - Public IP without VPN and tunnel exit IP side by side
 - Program list with `Program (VPN)` shortcuts in the application menu,
   using each program's own icon
@@ -51,6 +55,30 @@ No mystery, it goes like this:
 
 If you close the program and open it again from the shortcut, the password
 is asked again. That is expected behavior, not an error.
+
+## Profile vault: your key does not sit in a stray folder
+
+When you import a `.conf`, Easy Tunnel copies the profile into the vault at
+`/etc/wireguard/profiles`: directory mode `700`, files mode `600`, all owned
+by root. The graphical interface runs as your normal user and **never reads
+the keys** of stored profiles — it only receives secret-free metadata
+(endpoint, address, DNS, routes, validity) from a helper authorized via
+`pkexec`. Importing, listing, activating, and removing vault profiles ask
+for your password; opening the app does not (the list opens from a local
+metadata-only cache).
+
+After importing, **you can safely delete the original `.conf` file**: the
+key no longer needs to sit in a downloads folder or some partition, exposed
+to anyone poking around. If you already have profiles stored the old way
+(by file path), the GUI offers to import them into the vault on first launch
+after updating.
+
+The honest limit: anyone with root or sudo on the machine can still read the
+vault — that is how Linux permissions work. The vault protects against other
+users and programs running as your user, not against the machine's own
+administrator. That is also why there is no home-grown encryption: if the
+app could read profiles on its own without a password, the decryption key
+would have to live somewhere reachable, and it would only be obfuscation.
 
 ## Compatible VPNs and the `.conf` files
 
@@ -85,9 +113,19 @@ Implementation details:
 - The WireGuard interface is created in the main namespace (so the UDP
   socket can reach the endpoint) and then moved into the isolated namespace.
 - The active profile lives at `/etc/wireguard/wg-discord.conf`, mode `600`,
-  owned by root. The GUI never displays keys.
-- IPv4-only profiles have IPv6 disabled inside the namespace, so no program
-  tries a path that does not exist.
+  owned by root. Imported profiles live in the vault
+  `/etc/wireguard/profiles` (directory `700`, files `600`, root). The GUI
+  never displays or reads keys; vault activation/removal is always by
+  profile name, never by arbitrary path, and traversal names or symlinks
+  are refused.
+- IPv6 in the tunnel is opt-in via the GUI's **Enable IPv6 in the
+  tunnel** toggle (off by default, stored in
+  `/etc/wireguard/wg-discord.ipv6`, mode `600`, root-owned, so the service
+  comes up the same way at boot). Off, the namespace stays IPv4-only even
+  if the profile has IPv6: IPv6 address, routes, and DNS are ignored. On,
+  IPv6 only works if the profile has an IPv6 address — without one, no
+  phantom `::/0` route and no leak. Changing the toggle applies on the
+  next profile activation.
 - Root is used only to open the namespace (via `pkexec`); the program itself
   always runs as your user.
 - One tunnel at a time: switching profiles restarts the namespace

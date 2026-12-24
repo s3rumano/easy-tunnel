@@ -19,11 +19,14 @@ sistema — navegador, jogos, atualizações — continua na sua conexão normal
 
 Recursos:
 
-- Importar um ou vários `.conf` (arquivos ou pasta inteira), com detalhes de
-  cada perfil: endpoint, endereço, DNS, rotas, MTU, keepalive e validade
+- Importar um ou vários `.conf` (arquivos ou pasta inteira) para o
+  **cofre de perfis** protegido, com detalhes de cada perfil: endpoint,
+  endereço, DNS, rotas, MTU, keepalive e validade
 - Indicador visual do perfil ativo e troca de servidor com um clique
 - Escolha de DNS do túnel: o do perfil, um público conhecido
   (Cloudflare, Quad9, Google) ou manual
+- Botão **Ativar IPv6 no túnel** (padrão desligado): desligado, o túnel
+  fica só IPv4; ligado, o IPv6 só entra se o perfil tiver endereço IPv6
 - IP público sem VPN e IP de saída do túnel lado a lado
 - Lista de programas no túnel, com criação de atalhos
   `Programa (VPN)` no menu de aplicativos, com o ícone do programa
@@ -51,6 +54,30 @@ Sem mistério, é assim:
 
 Se você fechar o programa e abrir de novo pelo atalho, a senha é pedida de
 novo. É o comportamento esperado, não é erro.
+
+## Cofre de perfis: a chave não fica em pasta perdida
+
+Ao importar um `.conf`, o Easy Tunnel copia o perfil para o cofre
+`/etc/wireguard/profiles`: pasta com permissão `700` e arquivos com `600`,
+tudo dono root. A interface gráfica roda como o seu usuário normal e
+**nunca lê as chaves** dos perfis guardados — ela só recebe metadados sem
+segredo (endpoint, endereço, DNS, rotas, validade) de um helper que roda
+com autorização via `pkexec`. Importar, listar, ativar e remover perfis
+do cofre pedem a senha; abrir o programa, não (a lista abre de um cache
+local só com metadados).
+
+Depois de importar, **você pode apagar o arquivo `.conf` original** com
+segurança: a chave não precisa mais ficar numa pasta de downloads ou numa
+partição qualquer, exposta para quem futricar. Se já existirem perfis do
+jeito antigo (guardados pelo caminho do arquivo), a GUI oferece importar
+para o cofre na primeira abertura após atualizar.
+
+O limite honesto: quem tem root ou sudo na máquina continua podendo ler o
+cofre — é assim que permissões do Linux funcionam. O cofre protege contra
+outros usuários e programas rodando como o seu usuário, não contra o
+administrador da própria máquina. Por isso também não há criptografia
+caseira: se o programa lesse sozinho sem senha, a chave de descriptografar
+teria que morar em algum lugar alcançável, e seria só ofuscação.
 
 ## VPNs compatíveis e os arquivos `.conf`
 
@@ -85,9 +112,17 @@ Detalhes de implementação:
 - A interface WireGuard é criada no namespace principal (para o socket UDP
   alcançar o endpoint) e depois movida para o namespace isolado.
 - O perfil ativo fica em `/etc/wireguard/wg-discord.conf`, permissão `600`,
-  dono root. A GUI nunca mostra as chaves.
-- Perfis só-IPv4 têm o IPv6 desligado dentro do namespace, para nenhum
-  programa tentar um caminho que não existe.
+  dono root. Os perfis importados ficam no cofre `/etc/wireguard/profiles`
+  (pasta `700`, arquivos `600`, root). A GUI nunca mostra nem lê as chaves;
+  ativar/remover no cofre é sempre pelo nome do perfil, nunca por caminho
+  arbitrário, e nomes com traversal ou links simbólicos são recusados.
+- IPv6 no túnel é opt-in pelo botão **Ativar IPv6 no túnel** da GUI
+  (padrão desligado, guardado em `/etc/wireguard/wg-discord.ipv6`, `600`
+  root, para o serviço subir igual no boot). Desligado, o namespace fica
+  só IPv4 mesmo se o perfil tiver IPv6: endereço, rotas e DNS IPv6 são
+  ignorados. Ligado, o IPv6 só funciona se o perfil tiver endereço IPv6 —
+  sem ele, nada de rota `::/0` fantasma nem vazamento. Mudar o botão vale
+  na próxima ativação de perfil.
 - Root é usado apenas para abrir o namespace (via `pkexec`); o programa em
   si roda sempre como o seu usuário.
 - Um túnel por vez: trocar o perfil reinicia a conexão do namespace, e os

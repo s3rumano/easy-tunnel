@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Controlador do túnel VPN (WireGuard em namespace isolado).
+"""Easy Tunnel — controlador do túnel VPN (WireGuard em namespace isolado).
 
-A GUI roda como usuário comum. Ela lê arquivos .conf escolhidos pelo usuário,
-mostra somente metadados seguros e pede autorização via pkexec apenas na hora
-de instalar o perfil selecionado em /etc/wireguard/wg-discord.conf e de
-consultar o IP de saída dentro do namespace. Discord, qBittorrent e outros
-programas entram na mesma lista tr("Programas no túnel").
+A GUI roda como usuário comum e nunca lê as chaves dos perfis guardados:
+os .conf importados vão para o cofre só-root /etc/wireguard/profiles
+(pasta 700, arquivos 600), e a GUI trabalha apenas com metadados sem
+segredo devolvidos pelo helper (list-profiles) e guardados em cache
+local para abrir sem pedir senha. Autorização via pkexec é pedida para
+importar, listar, ativar ou remover perfis do cofre e para consultar o
+IP de saída dentro do namespace. Depois de importar, o .conf original
+pode ser apagado com segurança.
 
 Nunca exibe nem exporta PrivateKey/PresharedKey.
 """
@@ -34,6 +37,7 @@ try:
     from PyQt6.QtGui import QAction, QDragEnterEvent, QDropEvent, QIcon
     from PyQt6.QtWidgets import (
         QApplication,
+        QCheckBox,
         QComboBox,
         QFileDialog,
         QGroupBox,
@@ -186,6 +190,12 @@ _TRANSLATIONS_EN: dict[str, str] = {
     "Antes de ativar, confira se o servidor DNS informado está respondendo. Se ele não responder, os programas dentro do túnel não conseguirão abrir sites nem serviços.": "Before activating, check that the DNS server you entered is responding. If it does not respond, programs inside the tunnel will not be able to open sites or services.",
     "Qual DNS os programas do túnel usam. Vale na próxima instalação de perfil.": "Which DNS the tunnel programs use. Applies on the next profile installation.",
     "DNS dentro do túnel": "DNS inside the tunnel",
+    # Botão de IPv6
+    "Ativar IPv6 no túnel": "Enable IPv6 in the tunnel",
+    "Só faz efeito se o perfil tiver endereço IPv6. Desligado (padrão), o túnel fica só IPv4. Vale na próxima ativação de perfil.": "Only takes effect if the profile has an IPv6 address. Off (default), the tunnel stays IPv4-only. Applies on the next profile activation.",
+    "IPv6 {state}: vale na próxima ativação de perfil.": "IPv6 {state}: applies on the next profile activation.",
+    "ligado": "on",
+    "desligado": "off",
     "Seu IP sem VPN: —": "Your IP without VPN: \u2014",
     "IP de saída do túnel: —": "Tunnel exit IP: \u2014",
     "Atualizar IPs": "Refresh IPs",
@@ -252,7 +262,7 @@ _TRANSLATIONS_EN: dict[str, str] = {
     "DNS inválido": "Invalid DNS",
     "o DNS do próprio perfil": "the profile's own DNS",
     "Ativar perfil": "Activate profile",
-    "Ativar '{name}' como perfil do túnel?\n\nA conexão do túnel vai cair e voltar com o servidor novo, e os programas abertos dentro dele (Discord, qBittorrent…) vão perder a conexão — fecha eles antes, tá?\n\nO arquivo será copiado para /etc/wireguard/wg-discord.conf com permissão 600, o serviço do túnel será reiniciado e o DNS dentro do túnel será: {dns}.": "Activate '{name}' as the tunnel profile?\n\nThe tunnel connection will drop and come back with the new server, and programs open inside it (Discord, qBittorrent\u2026) will lose their connection \u2014 close them first, okay?\n\nThe file will be copied to /etc/wireguard/wg-discord.conf with 600 permissions, the tunnel service will be restarted, and the DNS inside the tunnel will be: {dns}.",
+    "Ativar '{name}' como perfil do túnel?\n\nA conexão do túnel vai cair e voltar com o servidor novo, e os programas abertos dentro dele (Discord, qBittorrent…) vão perder a conexão — fecha eles antes, tá?\n\nO arquivo será copiado para /etc/wireguard/wg-discord.conf com permissão 600, o serviço do túnel será reiniciado, o DNS dentro do túnel será: {dns} e o IPv6 ficará {ipv6}.": "Activate '{name}' as the tunnel profile?\n\nThe tunnel connection will drop and come back with the new server, and programs open inside it (Discord, qBittorrent\u2026) will lose their connection \u2014 close them first, okay?\n\nThe file will be copied to /etc/wireguard/wg-discord.conf with 600 permissions, the tunnel service will be restarted, the DNS inside the tunnel will be: {dns}, and IPv6 will be {ipv6}.",
     "Aguardando autorização e ativando perfil…": "Waiting for authorization and activating profile\u2026",
     "Perfil ativo": "Profile active",
     "Perfil ativado e serviço reiniciado.": "Profile activated and service restarted.",
@@ -263,6 +273,25 @@ _TRANSLATIONS_EN: dict[str, str] = {
     "indisponível": "unavailable",
     " · Perfil ativo: {name}": " \u00b7 Active profile: {name}",
     "Serviço {service}: {state} · Perfis carregados na GUI: {count}{active}": "Service {service}: {state} \u00b7 Profiles loaded in the GUI: {count}{active}",
+    # Cofre de perfis
+    "Guardado no cofre: {value}": "Stored in the vault: {value}",
+    "Importando perfil(is) para o cofre…": "Importing profile(s) into the vault\u2026",
+    "Atualizando a lista do cofre…": "Refreshing the vault list\u2026",
+    "Removendo perfil do cofre…": "Removing profile from the vault\u2026",
+    "Perfis guardados no cofre": "Profiles stored in the vault",
+    "Os perfis foram guardados no cofre protegido (/etc/wireguard/profiles, só root). Você já pode apagar o(s) arquivo(s) .conf original(is) com segurança — a chave não precisa mais ficar em pasta nenhuma.": "The profiles were stored in the protected vault (/etc/wireguard/profiles, root only). You can now safely delete the original .conf file(s) \u2014 the key no longer needs to sit in any folder.",
+    "Falha ao importar": "Import failed",
+    "Falha ao listar o cofre": "Could not list the vault",
+    "Falha ao remover": "Removal failed",
+    "Remover do cofre": "Remove from vault",
+    "Remover '{name}' do cofre? O perfil guardado será apagado de /etc/wireguard/profiles.": "Remove '{name}' from the vault? The stored profile will be deleted from /etc/wireguard/profiles.",
+    "'{name}' é o perfil ativo do túnel. Ative outro perfil antes de removê-lo do cofre.": "'{name}' is the tunnel's active profile. Activate another profile before removing it from the vault.",
+    "Guardar perfis no cofre?": "Store profiles in the vault?",
+    "Encontrei {count} perfil(is) .conf guardado(s) pelo caminho antigo. Quer importar para o cofre protegido (/etc/wireguard/profiles, só root)? Depois disso você pode apagar os arquivos originais com segurança.": "Found {count} .conf profile(s) stored the old way. Import them into the protected vault (/etc/wireguard/profiles, root only)? After that you can safely delete the original files.",
+    "Importar para o cofre": "Import into the vault",
+    "Agora não": "Not now",
+    "Aguarde a operação do cofre terminar.": "Wait for the vault operation to finish.",
+    "Nenhum arquivo .conf válido para importar.": "No valid .conf file to import.",
     # Sem PyQt6
     "PyQt6 não está instalado. No CachyOS/Arch, instale o pacote python-pyqt6.": "PyQt6 is not installed. On CachyOS/Arch, install the python-pyqt6 package.",
 }
@@ -296,11 +325,54 @@ class ProfileInfo:
     valid: bool = False
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    # True quando o perfil mora no cofre só-root e a GUI só tem metadados.
+    in_vault: bool = False
 
     def metadata(self) -> dict[str, Any]:
         """Metadados seguros para exportação (sem chaves secretas)."""
         data = asdict(self)
         return data
+
+    @classmethod
+    def from_metadata(cls, data: Any) -> "ProfileInfo | None":
+        """Reconstrói um perfil a partir de metadados sem chaves.
+
+        Usado com a saída de list-profiles do helper e com o cache local
+        de metadados. Qualquer campo inesperado (inclusive uma chave que
+        por engano viesse no JSON) é ignorado.
+        """
+        if not isinstance(data, dict):
+            return None
+        name = str(data.get("name", "")).strip()
+        if not name:
+            return None
+
+        def text_list(key: str) -> list[str]:
+            value = data.get(key, [])
+            if isinstance(value, list):
+                return [str(item) for item in value]
+            return [str(value)] if value else []
+
+        return cls(
+            path=str(data.get("path", "")),
+            name=name,
+            endpoint=str(data.get("endpoint", "")),
+            addresses=text_list("addresses"),
+            dns=text_list("dns"),
+            allowed_ips=text_list("allowed_ips"),
+            mtu=str(data.get("mtu", "")),
+            persistent_keepalive=str(data.get("persistent_keepalive", "")),
+            peer_count=int(data.get("peer_count", 0) or 0),
+            has_private_key=bool(data.get("has_private_key", False)),
+            has_preshared_key=bool(data.get("has_preshared_key", False)),
+            public_key_fingerprint=str(data.get("public_key_fingerprint", "")),
+            content_sha256=str(data.get("content_sha256", "")),
+            modified=str(data.get("modified", "")),
+            valid=bool(data.get("valid", False)),
+            errors=text_list("errors"),
+            warnings=text_list("warnings"),
+            in_vault=bool(data.get("in_vault", True)),
+        )
 
 
 @dataclass
@@ -382,6 +454,7 @@ def build_install_arguments(
     public_name: str = "",
     manual_text: str = "",
     helper: str = HELPER,
+    ipv6: bool | None = None,
 ) -> list[str]:
     """Argumentos do pkexec para instalar o perfil com o DNS escolhido.
 
@@ -396,7 +469,60 @@ def build_install_arguments(
         arguments += ["--dns", ",".join(servers)]
     else:
         arguments += ["--dns-profile"]
+    if ipv6 is not None:
+        arguments += ["--ipv6", "on" if ipv6 else "off"]
     return arguments
+
+
+def build_activate_arguments(
+    profile_name: str,
+    mode: str = "profile",
+    public_name: str = "",
+    manual_text: str = "",
+    helper: str = HELPER,
+    ipv6: bool | None = None,
+) -> list[str]:
+    """Argumentos do pkexec para ativar um perfil do cofre pelo nome.
+
+    Só o nome vai para o helper (nunca um caminho arbitrário); ele valida
+    o nome e resolve dentro de /etc/wireguard/profiles.
+    """
+    servers, error = dns_servers_for_choice(mode, public_name, manual_text)
+    if error:
+        raise ValueError(error)
+    arguments = [helper, "activate-profile", profile_name]
+    if servers:
+        arguments += ["--dns", ",".join(servers)]
+    else:
+        arguments += ["--dns-profile"]
+    if ipv6 is not None:
+        arguments += ["--ipv6", "on" if ipv6 else "off"]
+    return arguments
+
+
+def parse_vault_list_output(text: str) -> list[ProfileInfo]:
+    """Parse do JSON de list-profiles (metadados sem chaves)."""
+    try:
+        records = json.loads(text)
+    except (ValueError, TypeError):
+        return []
+    if not isinstance(records, list):
+        return []
+    profiles = []
+    for record in records:
+        profile = ProfileInfo.from_metadata(record)
+        if profile is not None:
+            profile.in_vault = True
+            profiles.append(profile)
+    return profiles
+
+
+def vault_cache_json(profiles: list[ProfileInfo]) -> str:
+    """Cache local só com metadados dos perfis do cofre (sem chaves)."""
+    return json.dumps(
+        [profile.metadata() for profile in profiles if profile.in_vault],
+        ensure_ascii=False,
+    )
 
 
 def parse_ip_response(text: str) -> str:
@@ -982,6 +1108,7 @@ if QT_AVAILABLE:
             self.profiles: list[ProfileInfo] = []
             self.programs: list[TunnelProgram] = []
             self.install_process: QProcess | None = None
+            self.vault_process: QProcess | None = None
             self.ip_processes: list[QProcess] = []
             self.active_profile: dict[str, str] | None = None
 
@@ -1036,7 +1163,7 @@ if QT_AVAILABLE:
             self.install_button = QPushButton(tr("Ativar perfil selecionado"))
             self.install_button.clicked.connect(self.install_selected)
             refresh_button = QPushButton(tr("Atualizar status"))
-            refresh_button.clicked.connect(self.refresh_status)
+            refresh_button.clicked.connect(self._refresh_status_and_vault)
 
             buttons = QHBoxLayout()
             for button in (
@@ -1136,6 +1263,18 @@ if QT_AVAILABLE:
             dns_layout.addLayout(dns_public_row)
             dns_layout.addLayout(dns_manual_row)
             dns_layout.addWidget(dns_warning)
+            # --- IPv6 dentro do túnel (padrão desligado) ----------------
+            self.ipv6_checkbox = QCheckBox(tr("Ativar IPv6 no túnel"))
+            ipv6_note = tr(
+                "Só faz efeito se o perfil tiver endereço IPv6. Desligado "
+                "(padrão), o túnel fica só IPv4. Vale na próxima ativação "
+                "de perfil."
+            )
+            self.ipv6_checkbox.setToolTip(ipv6_note)
+            ipv6_note_label = QLabel(ipv6_note)
+            ipv6_note_label.setWordWrap(True)
+            dns_layout.addWidget(self.ipv6_checkbox)
+            dns_layout.addWidget(ipv6_note_label)
             dns_group = QGroupBox(tr("DNS dentro do túnel"))
             dns_group.setLayout(dns_layout)
 
@@ -1152,6 +1291,8 @@ if QT_AVAILABLE:
                 lambda _text: self._save_dns_choice()
             )
             self._restore_dns_choice()
+            self._restore_ipv6_choice()
+            self.ipv6_checkbox.toggled.connect(self._ipv6_toggled)
 
             # --- IP com VPN x IP sem VPN --------------------------------
             self.ip_outside_label = QLabel(tr("Seu IP sem VPN: —"))
@@ -1203,18 +1344,69 @@ if QT_AVAILABLE:
             self.refresh_status()
 
         def _save_profile_paths(self) -> None:
+            # Só perfis legados (fora do cofre) guardam caminho; os do
+            # cofre vivem no cache de metadados, sem caminho de origem.
             self.settings.setValue(
-                "profile_paths", [profile.path for profile in self.profiles]
+                "profile_paths",
+                [profile.path for profile in self.profiles if not profile.in_vault],
             )
             self.settings.sync()
 
+        def _save_vault_cache(self) -> None:
+            self.settings.setValue("vault_profiles_json", vault_cache_json(self.profiles))
+            self.settings.sync()
+
         def _restore_profiles(self) -> None:
+            # Cache de metadados do cofre: abre sem pedir senha. A lista
+            # de verdade vem de list-profiles ao importar/atualizar.
+            cached = parse_vault_list_output(
+                str(self.settings.value("vault_profiles_json", "") or "")
+            )
+            self.profiles = cached
             saved = self.settings.value("profile_paths", [])
             if isinstance(saved, str):
                 saved = [saved]
-            paths = [str(path) for path in (saved or []) if Path(str(path)).is_file()]
-            if paths:
-                self.add_paths(paths)
+            legacy_paths = [
+                str(path) for path in (saved or []) if Path(str(path)).is_file()
+            ]
+            # Migração: caminhos antigos que ainda não estão no cofre.
+            vault_names = {profile.name for profile in cached}
+            pending = [
+                path for path in legacy_paths if Path(path).name not in vault_names
+            ]
+            if pending and Path(HELPER).exists():
+                dialog = QMessageBox(self)
+                dialog.setWindowTitle(tr("Guardar perfis no cofre?"))
+                dialog.setText(
+                    tr(
+                        "Encontrei {count} perfil(is) .conf guardado(s) pelo "
+                        "caminho antigo. Quer importar para o cofre protegido "
+                        "(/etc/wireguard/profiles, só root)? Depois disso você "
+                        "pode apagar os arquivos originais com segurança.",
+                        count=len(pending),
+                    )
+                )
+                import_button = dialog.addButton(
+                    tr("Importar para o cofre"), QMessageBox.ButtonRole.AcceptRole
+                )
+                dialog.addButton(tr("Agora não"), QMessageBox.ButtonRole.RejectRole)
+                dialog.setDefaultButton(import_button)
+                dialog.exec()
+                if dialog.clickedButton() is import_button:
+                    self._refresh_table()
+                    self.add_paths(pending, migration=True)
+                    return
+            if legacy_paths:
+                # Sem migrar (ou sem helper): comportamento antigo.
+                known = {str(Path(profile.path).resolve()) for profile in self.profiles if profile.path}
+                for path in legacy_paths:
+                    resolved = str(Path(path).expanduser().resolve())
+                    if resolved not in known:
+                        self.profiles.append(parse_profile(resolved))
+            self._refresh_table()
+            if self.profiles:
+                self.table.selectRow(0)
+            self._update_activate_button()
 
         def _last_folder(self) -> str:
             value = self.settings.value("last_folder", str(Path.home()))
@@ -1254,28 +1446,133 @@ if QT_AVAILABLE:
                 return
             self.add_paths([str(path) for path in paths])
 
-        def add_paths(self, paths: list[str]) -> None:
-            known = {str(Path(profile.path).resolve()) for profile in self.profiles}
-            added = 0
-            for path in paths:
-                resolved = str(Path(path).expanduser().resolve())
-                if resolved in known:
-                    continue
-                self.profiles.append(parse_profile(resolved))
-                known.add(resolved)
-                added += 1
-            self._refresh_table()
-            self._save_profile_paths()
-            if added and self.profiles:
-                self.table.selectRow(len(self.profiles) - 1)
-            self.status_label.setText(
-                tr(
-                    "{count} perfil(is) carregado(s). "
-                    "Chaves privadas nunca são exibidas ou exportadas.",
-                    count=len(self.profiles),
-                )
+        def add_paths(self, paths: list[str], migration: bool = False) -> None:
+            """Importa .conf para o cofre via helper (pkexec).
+
+            A GUI não lê o conteúdo: só entrega os caminhos escolhidos.
+            Depois de importar, o arquivo original pode ser apagado.
+            """
+            if self.vault_process is not None:
+                self.status_label.setText(tr("Aguarde a operação do cofre terminar."))
+                return
+            files = [
+                str(Path(path).expanduser())
+                for path in paths
+                if Path(path).expanduser().is_file()
+                and not Path(path).expanduser().is_symlink()
+            ]
+            if not files:
+                self.status_label.setText(tr("Nenhum arquivo .conf válido para importar."))
+                return
+            if not Path(HELPER).exists():
+                # Sem helper instalado, mantém o comportamento antigo de
+                # apenas carregar os metadados na GUI.
+                known = {str(Path(profile.path).resolve()) for profile in self.profiles if profile.path}
+                for path in files:
+                    resolved = str(Path(path).resolve())
+                    if resolved not in known:
+                        self.profiles.append(parse_profile(resolved))
+                        known.add(resolved)
+                self._refresh_table()
+                self._save_profile_paths()
+                if self.profiles:
+                    self.table.selectRow(len(self.profiles) - 1)
+                self._update_activate_button()
+                return
+            self.status_label.setText(tr("Importando perfil(is) para o cofre…"))
+            self._start_vault_process(
+                ["pkexec", HELPER, "import-profiles", *files],
+                on_success=lambda output: self._import_finished(output, migration),
+                failure_title=tr("Falha ao importar"),
             )
-            self._update_activate_button()
+
+        def _import_finished(self, output: str, migration: bool) -> None:
+            def after_list() -> None:
+                if migration:
+                    # Caminhos antigos não são mais necessários.
+                    self.settings.setValue("profile_paths", [])
+                    self.settings.sync()
+                QMessageBox.information(
+                    self,
+                    tr("Perfis guardados no cofre"),
+                    tr(
+                        "Os perfis foram guardados no cofre protegido "
+                        "(/etc/wireguard/profiles, só root). Você já pode apagar "
+                        "o(s) arquivo(s) .conf original(is) com segurança — a "
+                        "chave não precisa mais ficar em pasta nenhuma."
+                    ),
+                )
+
+            self.refresh_vault_list(after=after_list)
+
+        def _start_vault_process(self, arguments, on_success, failure_title: str) -> None:
+            process = QProcess(self)
+            self.vault_process = process
+            process.setProgram(arguments[0])
+            process.setArguments(arguments[1:])
+
+            def finished(exit_code: int, _status) -> None:
+                output = bytes(process.readAllStandardOutput()).decode(
+                    "utf-8", errors="replace"
+                ).strip()
+                error_output = bytes(process.readAllStandardError()).decode(
+                    "utf-8", errors="replace"
+                ).strip()
+                self.vault_process = None
+                if exit_code == 0:
+                    on_success(output)
+                else:
+                    QMessageBox.critical(
+                        self,
+                        failure_title,
+                        "\n".join(part for part in (output, error_output) if part)
+                        or tr("O helper terminou com código {code}.", code=exit_code),
+                    )
+                    self.refresh_status()
+
+            def errored(_error) -> None:
+                self.vault_process = None
+                self.status_label.setText(tr("Não foi possível iniciar o pkexec."))
+
+            process.finished.connect(finished)
+            process.errorOccurred.connect(errored)
+            process.start()
+
+        def refresh_vault_list(self, after=None) -> None:
+            """Atualiza a lista a partir do cofre (pkexec list-profiles)."""
+            if self.vault_process is not None:
+                return
+            if not Path(HELPER).exists():
+                if after is not None:
+                    after()
+                return
+            self.status_label.setText(tr("Atualizando a lista do cofre…"))
+
+            def on_success(output: str) -> None:
+                vault_profiles = parse_vault_list_output(output)
+                legacy = [profile for profile in self.profiles if not profile.in_vault]
+                # Legado com mesmo nome do cofre já migrou: sai da lista.
+                vault_names = {profile.name for profile in vault_profiles}
+                legacy = [p for p in legacy if p.name not in vault_names]
+                self.profiles = vault_profiles + legacy
+                self._save_vault_cache()
+                self._save_profile_paths()
+                self._refresh_active_profile()
+                self.refresh_status()
+                if self.profiles:
+                    self.table.selectRow(0)
+                if after is not None:
+                    after()
+
+            self._start_vault_process(
+                ["pkexec", HELPER, "list-profiles"],
+                on_success=on_success,
+                failure_title=tr("Falha ao listar o cofre"),
+            )
+
+        def _refresh_status_and_vault(self) -> None:
+            self.refresh_status()
+            self.refresh_vault_list()
 
         def _refresh_active_profile(self) -> None:
             """Consulta o registro do perfil ativo e atualiza o ✓."""
@@ -1337,6 +1634,7 @@ if QT_AVAILABLE:
             lines = [
                 tr("Arquivo: {name}", name=profile.name),
                 tr("Caminho: {path}", path=profile.path),
+                tr("Guardado no cofre: {value}", value=tr("sim") if profile.in_vault else tr("não")),
                 tr("Endpoint: {value}", value=profile.endpoint or '-'),
                 tr("Address: {value}", value=', '.join(profile.addresses) or '-'),
                 tr("DNS: {value}", value=', '.join(profile.dns) or '-'),
@@ -1366,16 +1664,52 @@ if QT_AVAILABLE:
 
         def remove_selected(self) -> None:
             index = self._selected_index()
-            if index is None:
+            profile = self._selected_profile()
+            if index is None or profile is None:
                 return
-            del self.profiles[index]
-            self._refresh_table()
-            self._save_profile_paths()
-            if self.profiles:
-                self.table.selectRow(min(index, len(self.profiles) - 1))
-            else:
-                self.details.clear()
-            self._update_activate_button()
+            if not profile.in_vault:
+                del self.profiles[index]
+                self._refresh_table()
+                self._save_profile_paths()
+                if self.profiles:
+                    self.table.selectRow(min(index, len(self.profiles) - 1))
+                else:
+                    self.details.clear()
+                self._update_activate_button()
+                return
+            if is_active_profile(profile, self.active_profile):
+                QMessageBox.warning(
+                    self,
+                    tr("Remover do cofre"),
+                    tr(
+                        "'{name}' é o perfil ativo do túnel. Ative outro perfil "
+                        "antes de removê-lo do cofre.",
+                        name=profile.name,
+                    ),
+                )
+                return
+            answer = QMessageBox.question(
+                self,
+                tr("Remover do cofre"),
+                tr(
+                    "Remover '{name}' do cofre? O perfil guardado será apagado "
+                    "de /etc/wireguard/profiles.",
+                    name=profile.name,
+                ),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+            if self.vault_process is not None:
+                self.status_label.setText(tr("Aguarde a operação do cofre terminar."))
+                return
+            self.status_label.setText(tr("Removendo perfil do cofre…"))
+            self._start_vault_process(
+                ["pkexec", HELPER, "delete-profile", profile.name],
+                on_success=lambda _output: self.refresh_vault_list(),
+                failure_title=tr("Falha ao remover"),
+            )
 
         # --- Programas no túnel -----------------------------------------
         def _save_programs(self) -> None:
@@ -1573,6 +1907,28 @@ if QT_AVAILABLE:
                 self.dns_profile_radio.setChecked(True)
             self._dns_choice_changed(True)
 
+        def _restore_ipv6_choice(self) -> None:
+            # Padrão desligado: comportamento seguro atual (só IPv4).
+            saved = self.settings.value("ipv6_enabled", False)
+            enabled = saved is True or str(saved).strip().lower() in {
+                "true",
+                "1",
+                "on",
+                "yes",
+            }
+            self.ipv6_checkbox.setChecked(enabled)
+
+        def _ipv6_toggled(self, checked: bool) -> None:
+            self.settings.setValue("ipv6_enabled", bool(checked))
+            self.settings.sync()
+            if self.active_profile:
+                self.status_label.setText(
+                    tr(
+                        "IPv6 {state}: vale na próxima ativação de perfil.",
+                        state=tr("ligado") if checked else tr("desligado"),
+                    )
+                )
+
         # --- IP com VPN x IP sem VPN ------------------------------------
         def refresh_ips(self) -> None:
             if self.ip_processes:
@@ -1732,12 +2088,22 @@ if QT_AVAILABLE:
                 return
 
             try:
-                arguments = build_install_arguments(
-                    profile.path,
-                    mode=self._dns_mode(),
-                    public_name=self.dns_public_combo.currentText(),
-                    manual_text=self.dns_manual_edit.text(),
-                )
+                if profile.in_vault:
+                    arguments = build_activate_arguments(
+                        profile.name,
+                        mode=self._dns_mode(),
+                        public_name=self.dns_public_combo.currentText(),
+                        manual_text=self.dns_manual_edit.text(),
+                        ipv6=self.ipv6_checkbox.isChecked(),
+                    )
+                else:
+                    arguments = build_install_arguments(
+                        profile.path,
+                        mode=self._dns_mode(),
+                        public_name=self.dns_public_combo.currentText(),
+                        manual_text=self.dns_manual_edit.text(),
+                        ipv6=self.ipv6_checkbox.isChecked(),
+                    )
             except ValueError as exc:
                 QMessageBox.warning(self, tr("DNS inválido"), str(exc))
                 return
@@ -1759,10 +2125,13 @@ if QT_AVAILABLE:
                     "e os programas abertos dentro dele (Discord, qBittorrent…) "
                     "vão perder a conexão — fecha eles antes, tá?\n\n"
                     "O arquivo será copiado para /etc/wireguard/wg-discord.conf "
-                    "com permissão 600, o serviço do túnel será reiniciado e o "
-                    "DNS dentro do túnel será: {dns}.",
+                    "com permissão 600, o serviço do túnel será reiniciado, o "
+                    "DNS dentro do túnel será: {dns} e o IPv6 ficará {ipv6}.",
                     name=profile.name,
                     dns=dns_summary,
+                    ipv6=tr("ligado")
+                    if self.ipv6_checkbox.isChecked()
+                    else tr("desligado"),
                 ),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No,
@@ -1776,7 +2145,7 @@ if QT_AVAILABLE:
             process = QProcess(self)
             self.install_process = process
             process.setProgram("pkexec")
-            process.setArguments(arguments)
+            process.setArguments(arguments)  # helper + subcomando + ...
             process.finished.connect(self._install_finished)
             process.errorOccurred.connect(self._install_error)
             process.start()
